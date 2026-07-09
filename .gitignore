@@ -44,9 +44,15 @@ bin/
 .DS_Store
 
 ### Clanker ###
-.claude/
+.claude/*
+!.claude/commands/
 
 ### Python (builder/) ###
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+### Conductor ###
+# Personal, machine-specific run scripts — never commit. A shared
+# .conductor/settings.toml (no absolute paths) is fine to commit.
+.conductor/settings.local.toml
