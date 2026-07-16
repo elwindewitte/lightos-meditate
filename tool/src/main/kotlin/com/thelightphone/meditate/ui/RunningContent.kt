@@ -43,6 +43,7 @@ fun RunningContent(
                 FocusRing(
                     remainingSeconds = ui.remainingSeconds,
                     totalSeconds = ui.settings.durationMinutes * 60,
+                    intervalMinutes = ui.settings.intervalMinutes,
                 )
             }
         }

@@ -2,7 +2,9 @@ package com.thelightphone.meditate.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,12 +25,14 @@ private const val RING_DIAMETER_UNITS = 22f
 /**
  * Focus-mode ring: a fixed 880px circle that doubles as a session-progress indicator.
  * A single thin arc starts as a full ring and unwinds anti-clockwise from the top as the
- * session runs down. The remaining time sits centered inside, mirroring the breathe screen.
+ * session runs down. The remaining time sits centered inside, mirroring the breathe screen,
+ * with the count of interval chimes still to come below it (when the chime is enabled).
  */
 @Composable
 fun FocusRing(
     remainingSeconds: Int,
     totalSeconds: Int,
+    intervalMinutes: Int,
 ) {
     val diameterPx = with(LocalDensity.current) { RING_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
     val ringColor = LightThemeTokens.colors.content
@@ -37,6 +41,7 @@ fun FocusRing(
     } else {
         0f
     }
+    val chimesLeft = chimesRemaining(remainingSeconds, totalSeconds, intervalMinutes)
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -62,10 +67,40 @@ fun FocusRing(
             }
         }
 
-        LightText(
-            text = formatTime(remainingSeconds),
-            variant = LightTextVariant.Title,
-            maxLines = 1,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            LightText(
+                text = formatTime(remainingSeconds),
+                variant = LightTextVariant.Title,
+                maxLines = 1,
+            )
+            if (chimesLeft != null) {
+                LightText(
+                    text = chimesLabel(chimesLeft),
+                    variant = LightTextVariant.Heading,
+                    modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
+                )
+            }
+        }
     }
 }
+
+/**
+ * Interval chimes still to come, matching the running loop: one at each interval boundary
+ * strictly inside the session (the closing bell at the end is not an interval chime).
+ * Returns null when the chime is disabled.
+ */
+private fun chimesRemaining(remainingSeconds: Int, totalSeconds: Int, intervalMinutes: Int): Int? {
+    val intervalSeconds = intervalMinutes * 60
+    if (intervalSeconds <= 0 || totalSeconds <= 0) return null
+    val elapsed = (totalSeconds - remainingSeconds).coerceAtLeast(0)
+    val firstFutureBoundary = elapsed / intervalSeconds + 1
+    val lastBoundary = if (totalSeconds % intervalSeconds == 0) {
+        totalSeconds / intervalSeconds - 1
+    } else {
+        totalSeconds / intervalSeconds
+    }
+    return (lastBoundary - firstFutureBoundary + 1).coerceAtLeast(0)
+}
+
+private fun chimesLabel(count: Int): String =
+    if (count == 1) "1 chime" else "$count chimes"
