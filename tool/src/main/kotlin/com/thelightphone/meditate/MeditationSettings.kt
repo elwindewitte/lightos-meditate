@@ -32,7 +32,7 @@ data class MeditationSettings(
     companion object {
         val DURATIONS = listOf(3, 5, 10, 15, 20, 30, 45, 60)
         val INTERVALS = listOf(0, 1, 2, 5, 10)
-        val BREATH_SECONDS = listOf(2, 4, 6)
+        val BREATH_SECONDS = listOf(2, 3, 4, 5, 6)
         val MODES = MeditationMode.entries
 
         // Each stepper row shows only its value (no caption). Numeric values use plain
