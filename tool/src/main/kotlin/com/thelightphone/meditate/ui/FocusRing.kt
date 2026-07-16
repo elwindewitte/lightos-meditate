@@ -22,7 +22,7 @@ private const val RING_DIAMETER_UNITS = 22f
 
 /**
  * Focus-mode ring: a fixed 880px circle that doubles as a session-progress indicator.
- * A single thin arc starts as a full ring and drains clockwise from the top as the
+ * A single thin arc starts as a full ring and unwinds anti-clockwise from the top as the
  * session runs down. The remaining time sits centered inside, mirroring the breathe screen.
  */
 @Composable
@@ -37,7 +37,6 @@ fun FocusRing(
     } else {
         0f
     }
-    val elapsedFraction = 1f - remainingFraction
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -48,11 +47,12 @@ fun FocusRing(
             val topLeft = Offset(center.x - radius, center.y - radius)
             val arcSize = Size(diameterPx, diameterPx)
 
-            // A single thin arc that starts full and drains clockwise from 12 o'clock.
+            // A single thin arc, anchored at 12 o'clock, whose far end recedes
+            // anti-clockwise as the session runs down.
             if (remainingFraction > 0f) {
                 drawArc(
                     color = ringColor,
-                    startAngle = -90f + 360f * elapsedFraction,
+                    startAngle = -90f,
                     sweepAngle = 360f * remainingFraction,
                     useCenter = false,
                     topLeft = topLeft,
