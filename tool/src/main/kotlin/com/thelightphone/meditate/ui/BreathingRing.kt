@@ -24,10 +24,10 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.withContext
 
-// Resting sizes snap to the LP3's 40px grid: 13 units (520px) contracted, 21 units
-// (840px) expanded. The animation eases the diameter between these two endpoints.
-private const val MIN_DIAMETER_UNITS = 13f
-private const val MAX_DIAMETER_UNITS = 21f
+// Resting sizes snap to the LP3's 40px grid: 15 units (600px) contracted, 22 units
+// (880px) expanded. The animation eases the diameter between these two endpoints.
+private const val MIN_DIAMETER_UNITS = 15f
+private const val MAX_DIAMETER_UNITS = 22f
 
 /**
  * LightOS runs with the system animator duration scale at 0 (no OS-level animations), which
