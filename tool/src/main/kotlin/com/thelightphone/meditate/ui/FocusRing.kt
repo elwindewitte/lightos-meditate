@@ -22,8 +22,9 @@ private const val RING_DIAMETER_UNITS = 22f
 
 /**
  * Focus-mode ring: a fixed 880px circle that doubles as a session-progress indicator.
- * A thin track shows the full circle; a thicker arc fills clockwise from the top as the
- * session elapses. The remaining time sits centered inside, mirroring the breathe screen.
+ * A thin track shows the full circle; a thicker arc starts as a full ring and drains
+ * clockwise from the top as the session runs down. The remaining time sits centered
+ * inside, mirroring the breathe screen.
  */
 @Composable
 fun FocusRing(
@@ -32,11 +33,12 @@ fun FocusRing(
 ) {
     val diameterPx = with(LocalDensity.current) { RING_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
     val ringColor = LightThemeTokens.colors.content
-    val progress = if (totalSeconds > 0) {
-        (1f - remainingSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
+    val remainingFraction = if (totalSeconds > 0) {
+        (remainingSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
     } else {
         0f
     }
+    val elapsedFraction = 1f - remainingFraction
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -54,12 +56,12 @@ fun FocusRing(
                 center = center,
                 style = Stroke(width = 1.5.dp.toPx()),
             )
-            // Progress: a thicker arc from 12 o'clock, growing clockwise with elapsed time.
-            if (progress > 0f) {
+            // Remaining: a thicker arc that starts full and drains clockwise from 12 o'clock.
+            if (remainingFraction > 0f) {
                 drawArc(
                     color = ringColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f * progress,
+                    startAngle = -90f + 360f * elapsedFraction,
+                    sweepAngle = 360f * remainingFraction,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
