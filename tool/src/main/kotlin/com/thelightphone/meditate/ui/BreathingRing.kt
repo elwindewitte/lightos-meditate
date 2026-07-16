@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.thelightphone.meditate.BreathPhase
@@ -21,9 +22,19 @@ import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import kotlinx.coroutines.withContext
 
 private const val MIN_SCALE = 0.5f
 private const val MAX_SCALE = 0.92f
+
+/**
+ * LightOS runs with the system animator duration scale at 0 (no OS-level animations), which
+ * would make Compose's [Animatable.animateTo] complete instantly — the ring would jump
+ * instead of breathe. This forces our in-app animation to run at full duration regardless.
+ */
+private val FullDurationScale = object : MotionDurationScale {
+    override val scaleFactor: Float = 1f
+}
 
 /**
  * The breathing circle from the design. It **expands on inhale** and contracts on exhale;
@@ -41,12 +52,14 @@ fun BreathingRing(
     // Re-run whenever the phase (or cadence) changes: ease the ring toward the phase's
     // target size over exactly one phase's duration. Holds snap to their endpoint.
     LaunchedEffect(phase, breathSeconds) {
-        val durationMs = breathSeconds * 1000
-        when (phase) {
-            BreathPhase.INHALE -> scale.animateTo(MAX_SCALE, tween(durationMs, easing = EaseInOut))
-            BreathPhase.EXHALE -> scale.animateTo(MIN_SCALE, tween(durationMs, easing = EaseInOut))
-            BreathPhase.HOLD_IN -> scale.snapTo(MAX_SCALE)
-            BreathPhase.HOLD_OUT -> scale.snapTo(MIN_SCALE)
+        withContext(FullDurationScale) {
+            val durationMs = breathSeconds * 1000
+            when (phase) {
+                BreathPhase.INHALE -> scale.animateTo(MAX_SCALE, tween(durationMs, easing = EaseInOut))
+                BreathPhase.EXHALE -> scale.animateTo(MIN_SCALE, tween(durationMs, easing = EaseInOut))
+                BreathPhase.HOLD_IN -> scale.snapTo(MAX_SCALE)
+                BreathPhase.HOLD_OUT -> scale.snapTo(MIN_SCALE)
+            }
         }
     }
 
