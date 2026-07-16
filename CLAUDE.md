@@ -1,0 +1,122 @@
+# CLAUDE.md — LightOS Tool (template)
+
+## What this is
+This repo is a **starter template** for building a Light Phone III tool on the Light
+SDK (a fork of `lightphone/light-sdk`). Clone it (or click **Use this template**) and
+build your tool inside the `tool/` module. The notes below are the durable, tool-agnostic
+facts about the SDK; the design ethos and technical rules apply to any Light tool.
+
+**When you start a real tool, replace this section** with a short statement of what the
+tool is *and is not* — its one job, what's in scope for v1, and what's explicitly out.
+Keep that scope honest and ask before adding features beyond it.
+
+Placeholder tool code lives in `tool/src/main/kotlin/com/thelightphone/sample/`
+(`HomeScreen`, `DetailScreen`, `ToolEntryPoint`). Rename that package to your own and
+edit `tool/lighttool.toml` (id, label, permissions) before you ship.
+
+## Design constraints (the Light ethos — non-negotiable for any Light tool)
+- The display renders black & white. Design for high contrast; never rely on color.
+- One screen, one job. No feeds, no dashboards, no cross-linking.
+- No notifications, badges, or any mechanic designed to pull the user back to the tool.
+- Whatever the tool's primary content is, render it as large, bright, and unobstructed
+  as the screen allows.
+
+## Technical rules — from SDK source (fork of lightphone/light-sdk)
+All facts below are read from this repo's source, not guessed. File references are
+relative to the repo root. Re-verify after each `/sync-upstream` — the SDK is early
+and changing fast.
+
+### Where the tool code goes
+- Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
+- Tool metadata (id, label, version, permissions) lives in `tool/lighttool.toml`,
+  NOT in `build.gradle.kts`. You cannot set `applicationId`/`versionCode`/
+  `versionName`/`namespace` in the build script — the plugin generates the
+  AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
+- The SDK library you build against is `sdk/client`; shared UI is in `sdk/ui`.
+
+### Navigation
+- A screen extends `LightScreen<ResultType, ViewModelType>` (or `SimpleLightScreen<ResultType>`)
+  and implements `@Composable Content()`. Source: `sdk/client/.../LightScreen.kt`.
+- Exactly one screen is annotated `@InitialScreen` (KSP fails the build otherwise).
+- Move forward: `navigateTo(::NextScreen) { result -> ... }`. Go back: `goBack(result)`.
+  `goBack(null)` / `goBack()` delivers no result (a cancel) — a `resultCallback` only
+  fires for a non-null result.
+- The SDK owns the back stack and wires the hardware back button — do not hand-roll
+  navigation. Optional VM hook `onBackPressed(): Boolean` (return true to consume).
+
+### What you're allowed to use (guardrail is a Gradle plugin)
+The `com.thelightphone.light-sdk` plugin (`plugin/.../LightSdkPlugin.kt`) fails the
+build if you pull in anything off the allow-list. Allowed deps include: Compose,
+`activity-compose`, coroutines, `androidx.lifecycle`, `androidx.datastore`,
+`androidx.room`, `androidx.work`, `androidx.startup`, okhttp, ktor,
+kotlinx-serialization, kotlinx-io, `androidx.core:core-splashscreen`,
+`org.unifiedpush.android:connector`, `com.thelightphone.lp3keyboard`. The exact
+allow-list is source of truth in `plugin/.../LightToolMetadata.kt` — re-check it.
+Blocked: raw Android APIs — `android.content.Context`/`Intent`/`BroadcastReceiver`,
+`LocalContext.current`, `startActivity`, `getSystemService`, reflection.
+Use the `lightContext` wrapper instead of a raw Context.
+- **If you need functionality whose library isn't on the allow-list** (e.g. a
+  particular encoder/parser), a technique that passes the guardrail is to vendor a
+  **dependency-free, plain-Kotlin** implementation as *source* under `tool/...` — no
+  Gradle dependency and no Android APIs, so the plugin allows it. Prefer an allowed
+  library when one exists; vendoring is the fallback.
+
+### Permissions
+- Declared in `tool/lighttool.toml` `permissions = [...]`; allow-list is in
+  `plugin/.../LightToolMetadata.kt` (`INTERNET`, `CAMERA`, `RECORD_AUDIO`, location,
+  notifications, etc. — check the source for the current set).
+- Runtime request: `rememberPermissionRequestLauncher(Manifest.permission.X)`
+  then `.launch()`; check with `checkPermission(...)`.
+
+### Camera / scanning
+- The tool cannot own the camera directly: the guardrail blocks `LocalContext`, and
+  CameraX / ML Kit are `implementation`-only in `sdk/ui` (not on the tool's classpath).
+  The camera lives in the SDK; the tool owns the *screen*.
+- The SDK ships `LightQrCodeScanner` (QR only), which handles the permission flow.
+  Source: `sdk/ui/.../LightQrCodeScanner.kt`. If a tool needs more symbologies or other
+  camera surfaces, that has to be added in the SDK (`sdk/ui` + `sdk/client`), not the
+  tool — re-verify what the SDK exposes after each `/sync-upstream`.
+
+### Local storage (all provided via `lightContext`)
+- Key/value: `lightContext.dataStore` (`DataStore<Preferences>`, androidx.datastore).
+- Structured/relational: Room via `lightContext.buildDatabase(MyDb::class.java, "name")`
+  — see `examples/authenticator/` for a working Room example.
+- Files: `lightContext.filesDir`; share-to-LightOS via `lightContext.fileShare`.
+- Background work: `androidx.work` wrapped as `LightWork` + `@LightJob`.
+
+### Text input & the LP3 keyboard
+- Text entry uses the SDK `LightTextInputEditor`. Each editor **must** be its own
+  `LightScreen` (owning its own ViewModelStore) with a **distinct editor title** — the
+  SDK caches the keyboard view model by title, so a shared title leaves later editors
+  unresponsive. This bites hard; give every editor a unique title.
+
+### Build & sideload
+- Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
+  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`).
+- Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
+- Validate: `./gradlew check` (runs the plugin's dependency/source guardrails).
+- Sideload: `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
+  **This only works against the LightOS emulator (AVD), not a real Light Phone III.**
+- **Installing on real LP3 hardware is currently BLOCKED.** There is no sideloading
+  path to a physical LP3 today — USB debugging / adb install onto the device is not
+  available. The Light team has announced they are building an option to install tools
+  onto the phone through the **Dashboard**, but it is not shipped yet. Until it lands,
+  do the full dev loop on the LightOS emulator instead. Source (2026):
+  https://github.com/orgs/lightphone/discussions/70
+  Re-check this after each `/sync-upstream` in case Dashboard install has shipped.
+- Full-fidelity testing (permissions, service binding) runs on the LightOS emulator set
+  up as a system app — see `docs/system_app/`.
+
+## Staying current with the SDK
+- The SDK moves fast. Run `/sync-upstream` regularly to pull upstream changes onto a
+  branch, verify the build, and merge safely (it never merges straight onto `main`).
+- `README.md` is intentionally yours, not upstream's; keep your build/setup notes here
+  in CLAUDE.md so a sync rarely conflicts. Re-verify every "from SDK source" fact above
+  after a sync, since file paths and APIs shift.
+
+## Starting a new tool from this template
+1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut
+   the placeholder screens.
+2. Set `id`, `label`, and `permissions` in `tool/lighttool.toml`.
+3. Rewrite the "What this is" section above with your tool's real scope.
+4. Build the dev loop on the emulator (`docs/system_app/`), not real hardware.
