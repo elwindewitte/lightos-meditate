@@ -5,19 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
 import com.thelightphone.meditate.MeditationMode
 import com.thelightphone.meditate.RunningUi
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
-import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 
 @Composable
@@ -44,7 +42,11 @@ fun RunningContent(
                     timeText = formatTime(ui.remainingSeconds),
                 )
             } else {
-                BigText(text = formatTime(ui.remainingSeconds), scale = 0.75f)
+                LightText(
+                    text = formatTime(ui.remainingSeconds),
+                    variant = LightTextVariant.Title,
+                    maxLines = 1,
+                )
             }
         }
 
@@ -54,25 +56,6 @@ fun RunningContent(
             ),
         )
     }
-}
-
-/** Large, high-contrast text derived from the theme's `title` style. */
-@Composable
-fun BigText(text: String, scale: Float) {
-    Text(
-        text = text,
-        style = bigTitleStyle(scale),
-        color = LightThemeTokens.colors.content,
-    )
-}
-
-@Composable
-fun bigTitleStyle(scale: Float): TextStyle {
-    val base = LightThemeTokens.typography.title
-    return base.copy(
-        fontSize = (base.fontSize.value * scale).designVerticalPxToSp(),
-        lineHeight = (base.fontSize.value * scale * 1.05f).designVerticalPxToSp(),
-    )
 }
 
 fun formatTime(totalSeconds: Int): String {
