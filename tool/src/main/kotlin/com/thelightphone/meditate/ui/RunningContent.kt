@@ -12,8 +12,6 @@ import com.thelightphone.meditate.MeditationMode
 import com.thelightphone.meditate.RunningUi
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
@@ -42,10 +40,9 @@ fun RunningContent(
                     timeText = formatTime(ui.remainingSeconds),
                 )
             } else {
-                LightText(
-                    text = formatTime(ui.remainingSeconds),
-                    variant = LightTextVariant.Title,
-                    maxLines = 1,
+                FocusRing(
+                    remainingSeconds = ui.remainingSeconds,
+                    totalSeconds = ui.settings.durationMinutes * 60,
                 )
             }
         }
