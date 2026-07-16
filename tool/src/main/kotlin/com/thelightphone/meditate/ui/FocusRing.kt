@@ -22,9 +22,8 @@ private const val RING_DIAMETER_UNITS = 22f
 
 /**
  * Focus-mode ring: a fixed 880px circle that doubles as a session-progress indicator.
- * A thin track shows the full circle; a thicker arc starts as a full ring and drains
- * clockwise from the top as the session runs down. The remaining time sits centered
- * inside, mirroring the breathe screen.
+ * A single thin arc starts as a full ring and drains clockwise from the top as the
+ * session runs down. The remaining time sits centered inside, mirroring the breathe screen.
  */
 @Composable
 fun FocusRing(
@@ -49,14 +48,7 @@ fun FocusRing(
             val topLeft = Offset(center.x - radius, center.y - radius)
             val arcSize = Size(diameterPx, diameterPx)
 
-            // Track: the full circle, thin.
-            drawCircle(
-                color = ringColor,
-                radius = radius,
-                center = center,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-            // Remaining: a thicker arc that starts full and drains clockwise from 12 o'clock.
+            // A single thin arc that starts full and drains clockwise from 12 o'clock.
             if (remainingFraction > 0f) {
                 drawArc(
                     color = ringColor,
@@ -65,7 +57,7 @@ fun FocusRing(
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
