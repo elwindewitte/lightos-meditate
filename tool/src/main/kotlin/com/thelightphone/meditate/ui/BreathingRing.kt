@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.thelightphone.meditate.BreathPhase
 import com.thelightphone.sdk.ui.LightText
@@ -23,8 +24,10 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.withContext
 
-private const val MIN_SCALE = 0.5f
-private const val MAX_SCALE = 0.92f
+// Resting sizes snap to the LP3's 40px grid: 13 units (520px) contracted, 21 units
+// (840px) expanded. The animation eases the diameter between these two endpoints.
+private const val MIN_DIAMETER_UNITS = 13f
+private const val MAX_DIAMETER_UNITS = 21f
 
 /**
  * LightOS runs with the system animator duration scale at 0 (no OS-level animations), which
@@ -46,18 +49,22 @@ fun BreathingRing(
     breathSeconds: Int,
     timeText: String,
 ) {
-    val scale = remember { Animatable(MIN_SCALE) }
+    val density = LocalDensity.current
+    val minDiameterPx = with(density) { MIN_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
+    val maxDiameterPx = with(density) { MAX_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
+
+    val diameter = remember { Animatable(minDiameterPx) }
 
     // Re-run whenever the phase (or cadence) changes: ease the ring toward the phase's
-    // target size over exactly one phase's duration. Holds snap to their endpoint.
+    // target diameter over exactly one phase's duration. Holds snap to their endpoint.
     LaunchedEffect(phase, breathSeconds) {
         withContext(FullDurationScale) {
             val durationMs = breathSeconds * 1000
             when (phase) {
-                BreathPhase.INHALE -> scale.animateTo(MAX_SCALE, tween(durationMs, easing = EaseInOut))
-                BreathPhase.EXHALE -> scale.animateTo(MIN_SCALE, tween(durationMs, easing = EaseInOut))
-                BreathPhase.HOLD_IN -> scale.snapTo(MAX_SCALE)
-                BreathPhase.HOLD_OUT -> scale.snapTo(MIN_SCALE)
+                BreathPhase.INHALE -> diameter.animateTo(maxDiameterPx, tween(durationMs, easing = EaseInOut))
+                BreathPhase.EXHALE -> diameter.animateTo(minDiameterPx, tween(durationMs, easing = EaseInOut))
+                BreathPhase.HOLD_IN -> diameter.snapTo(maxDiameterPx)
+                BreathPhase.HOLD_OUT -> diameter.snapTo(minDiameterPx)
             }
         }
     }
@@ -69,10 +76,9 @@ fun BreathingRing(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = (size.minDimension / 2f) * scale.value
             drawCircle(
                 color = ringColor,
-                radius = radius,
+                radius = diameter.value / 2f,
                 center = center,
                 style = Stroke(width = 1.5.dp.toPx()),
             )
