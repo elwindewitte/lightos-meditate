@@ -35,10 +35,12 @@ data class MeditationSettings(
         val BREATH_SECONDS = listOf(2, 4, 6)
         val MODES = MeditationMode.entries
 
+        // Each stepper row shows only its value (no caption). Numeric values use plain
+        // time notation; the "off" state carries the meaning (e.g. "Chime off" → "1 min").
         fun durationLabel(min: Int) = "$min min"
-        fun intervalLabel(min: Int) = if (min == 0) "Off" else "$min min"
+        fun intervalLabel(min: Int) = if (min == 0) "Chime off" else "$min min"
         fun breathLabel(sec: Int) = "$sec sec"
-        fun cuesLabel(on: Boolean) = if (on) "On" else "Off"
+        fun cuesLabel(on: Boolean) = if (on) "Cues on" else "Cues off"
     }
 }
 

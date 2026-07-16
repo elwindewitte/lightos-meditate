@@ -1,6 +1,6 @@
 package com.thelightphone.meditate.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,12 +16,12 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 
 /**
- * A settings row: a left chevron, a centered label-over-value, and a right chevron.
- * Tapping a chevron steps the value (the caller wraps around).
+ * A settings row: a left chevron, a centered self-describing value (e.g. "Chime off",
+ * "Breath 4 sec"), and a right chevron. Tapping a chevron steps the value (the caller
+ * wraps around).
  */
 @Composable
 fun StepperRow(
-    label: String,
     value: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -29,7 +29,7 @@ fun StepperRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 0.75f.gridUnitsAsDp()),
+            .padding(vertical = 1.25f.gridUnitsAsDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LightIcon(
@@ -40,20 +40,15 @@ fun StepperRow(
                 .padding(horizontal = 1f.gridUnitsAsDp()),
         )
 
-        Column(
+        Box(
             modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            contentAlignment = Alignment.Center,
         ) {
-            LightText(
-                text = label,
-                variant = LightTextVariant.Detail,
-                lighten = true,
-                align = TextAlign.Center,
-            )
             LightText(
                 text = value,
                 variant = LightTextVariant.Heading,
                 align = TextAlign.Center,
+                maxLines = 1,
             )
         }
 

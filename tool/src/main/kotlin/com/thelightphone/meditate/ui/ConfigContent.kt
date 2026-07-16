@@ -40,13 +40,11 @@ fun ConfigContent(
                 .padding(horizontal = 1f.gridUnitsAsDp()),
         ) {
             StepperRow(
-                label = "Mode",
                 value = settings.mode.label,
                 onPrev = { onChangeMode(-1) },
                 onNext = { onChangeMode(1) },
             )
             StepperRow(
-                label = "Duration",
                 value = MeditationSettings.durationLabel(settings.durationMinutes),
                 onPrev = { onChangeDuration(-1) },
                 onNext = { onChangeDuration(1) },
@@ -55,7 +53,6 @@ fun ConfigContent(
             when (settings.mode) {
                 MeditationMode.FOCUS -> {
                     StepperRow(
-                        label = "Interval chime",
                         value = MeditationSettings.intervalLabel(settings.intervalMinutes),
                         onPrev = { onChangeInterval(-1) },
                         onNext = { onChangeInterval(1) },
@@ -64,13 +61,11 @@ fun ConfigContent(
 
                 MeditationMode.BREATHE -> {
                     StepperRow(
-                        label = "Breath length",
                         value = MeditationSettings.breathLabel(settings.breathSeconds),
                         onPrev = { onChangeBreathSeconds(-1) },
                         onNext = { onChangeBreathSeconds(1) },
                     )
                     StepperRow(
-                        label = "Breath cues",
                         value = MeditationSettings.cuesLabel(settings.breathCues),
                         onPrev = { onToggleBreathCues(-1) },
                         onNext = { onToggleBreathCues(1) },
