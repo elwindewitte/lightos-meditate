@@ -108,11 +108,41 @@ Use the `lightContext` wrapper instead of a raw Context.
   up as a system app — see `docs/system_app/`.
 
 ## Staying current with the SDK
-- The SDK moves fast. Run `/sync-upstream` regularly to pull upstream changes onto a
-  branch, verify the build, and merge safely (it never merges straight onto `main`).
+- Two independent, self-contained sync commands keep a repo current. Each one adds its
+  own git remote if it's missing (remotes live in `.git/config` and are never cloned),
+  fetches, then does the safe branch-first merge — neither assumes the other has run:
+  - `/sync-upstream` — pulls the Light SDK from `lightphone/light-sdk` (remote:
+    `upstream`). Use it in the template *or* straight in a tool repo (sdk → tool).
+  - `/sync-template` — pulls this tool template from `elwindewitte/lightos-tool`
+    (remote: `template`). Use it in a tool repo to pick up template-level changes,
+    including newer versions of the sync skills themselves (template → tool).
+- The order is flexible: sdk → template → tool, or sdk → tool directly. Sync whichever
+  source you need, whenever; the two commands don't depend on each other.
+- A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
+  skills in the template propagates via `/sync-template`, but each repo's CI still needs
+  its own secrets set once.
 - `README.md` is intentionally yours, not upstream's; keep your build/setup notes here
   in CLAUDE.md so a sync rarely conflicts. Re-verify every "from SDK source" fact above
   after a sync, since file paths and APIs shift.
+
+## CI / GitHub Actions secrets (one-time setup per repo)
+- The repo ships a CI workflow (`.github/workflows/pr-check.yml`) that runs
+  `./gradlew check` on every PR into `main`. It downloads SDK/keyboard libraries from
+  GitHub Packages, which requires auth — supplied via two repo **secrets**:
+  `GH_CI_USER` (a GitHub username) and `GH_CI_TOKEN` (a token with `read:packages`).
+- **Secrets are NOT part of git.** They live in GitHub's per-repo settings and never
+  travel through fork / "Use this template" / clone / sync. So every new repo made from
+  this template starts *without* them, and its "Gradle check" fails with
+  **401 Unauthorized** until they're set. This is a setup gap, not a code bug.
+- Set them once (values don't print back after saving):
+  `gh secret set GH_CI_USER --repo <owner>/<repo> --body <username>` and
+  `gh auth token | gh secret set GH_CI_TOKEN --repo <owner>/<repo>` (or paste a
+  dedicated classic PAT scoped to only `read:packages` — the durable, minimal option).
+- Fixing many tool repos at once: if they live under one GitHub **org**, set a single
+  **organization secret** instead of per-repo secrets and every repo inherits it.
+- Security note: the workflow triggers on `pull_request_target`, which exposes secrets
+  to PR builds. Fine for solo/personal use; prefer a narrowly-scoped `read:packages`
+  token, and tighten this if you ever accept outside contributions.
 
 ## Starting a new tool from this template
 1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut
