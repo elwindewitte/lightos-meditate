@@ -7,6 +7,12 @@ changes onto a **branch** first, verify everything still builds there, and only
 then merge into `main`. Never merge upstream straight onto `main` — the branch is
 what keeps `main` safe and gives us a place to test before trusting the sync.
 
+This is a **self-contained** sync — it does not depend on any other sync having
+run. Use it to pull the SDK straight into whatever repo I'm in (sdk → tool
+directly), whether or not a template sits in between. (If I keep a separate
+template repo up to date, `/sync-template` is the companion for template → tool;
+the two are independent and can run in any order.)
+
 I am new to git and cannot resolve conflicts myself, so your job is to keep me
 safe and explain things in plain language, not to make merge decisions for me.
 Follow these steps in order and do not skip the safety checks.
@@ -24,8 +30,14 @@ Follow these steps in order and do not skip the safety checks.
      date suffix), and tell me you've done so and why.
    - Either way, state the branch we'll sync on before going further.
 
-3. **Download upstream.** Run `git fetch upstream`. This downloads the latest SDK
-   code without touching my files yet.
+3. **Make sure the `upstream` remote exists, then download it.** Run
+   `git remote get-url upstream`. If that errors (no such remote), add it before
+   fetching: `git remote add upstream https://github.com/lightphone/light-sdk.git`,
+   and tell me you did so and why — git remotes live in `.git/config` and are never
+   committed or cloned, so a fresh checkout of this repo won't have `upstream` even
+   though this command expects it. If the remote already exists but points somewhere
+   unexpected, STOP and show me before changing it. Then run `git fetch upstream` —
+   this downloads the latest SDK code without touching my files yet.
 
 4. **Show me what's incoming.** Run `git log --oneline HEAD..upstream/main` and
    `git diff --stat HEAD...upstream/main`, and summarize in plain English.
@@ -70,3 +82,9 @@ Follow these steps in order and do not skip the safety checks.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
+   - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
+     "Gradle check" fails with a **401 Unauthorized** fetching a
+     `com.thelightphone…` package, that is NOT a code problem — this repo is just
+     missing its `GH_CI_USER` / `GH_CI_TOKEN` secrets. See the "CI / GitHub Actions
+     secrets" note in CLAUDE.md for the one-time fix. Do not treat a 401 as a broken
+     sync.

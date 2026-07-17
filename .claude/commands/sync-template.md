@@ -1,0 +1,102 @@
+---
+description: Sync the latest tool-template changes from the template repo on a branch, verify, then merge into main — pausing if anything conflicts
+---
+
+Sync this repo with the **tool template** it was created from
+(`https://github.com/elwindewitte/lightos-tool`). The template carries the shared
+scaffolding — the SDK modules, the build guardrail plugin, CLAUDE.md, and these
+`.claude/commands` skills themselves — so pulling from it keeps my tool current
+with template-level improvements (including newer versions of these very sync
+skills). The workflow is the same as `/sync-upstream`: bring the template's
+changes onto a **branch** first, verify everything still builds, and only then
+merge into `main`. Never merge the template straight onto `main` — the branch is
+what keeps `main` safe and gives us a place to test before trusting the sync.
+
+This is a **self-contained** sync — it does not depend on any other sync having
+run, and it does not assume the template is itself up to date with the SDK. It's a
+sibling of `/sync-upstream`, not a step after it. Depending on how I work, the
+order may be sdk → template → tool, or I may sync the SDK straight into this tool
+with `/sync-upstream` (sdk → tool) and use this command only when I want the
+template's own changes. Run whichever you need, in any order.
+
+I am new to git and cannot resolve conflicts myself, so your job is to keep me
+safe and explain things in plain language, not to make merge decisions for me.
+Follow these steps in order and do not skip the safety checks.
+
+1. **Check for unsaved work.** Run `git status`. If there are any uncommitted
+   changes, STOP immediately. Tell me to commit or stash first, and run nothing
+   else — merging on top of unsaved work is how work gets lost.
+
+2. **Pick the branch to sync on.** Tell me which branch I'm on, then make sure we
+   sync on a branch — never directly on `main`:
+   - If I'm already on a feature branch I'm working on, we can sync on it; the
+     template changes will ride along with that branch's PR into `main`.
+   - If I'm on `main`, do NOT merge here. Create a dedicated sync branch first
+     with `git switch -c sync-template` (if that name already exists, add a short
+     date suffix), and tell me you've done so and why.
+   - Either way, state the branch we'll sync on before going further.
+
+3. **Make sure the `template` remote exists, then download it.** Run
+   `git remote get-url template`. If that errors (no such remote), add it before
+   fetching: `git remote add template https://github.com/elwindewitte/lightos-tool.git`,
+   and tell me you did so and why — git remotes live in `.git/config` and are never
+   committed or cloned, so a fresh checkout of this repo won't have `template` even
+   though this command expects it. If the remote already exists but points somewhere
+   unexpected, STOP and show me before changing it. Then run `git fetch template` —
+   this downloads the latest template code without touching my files yet.
+
+4. **Show me what's incoming.** Run `git log --oneline HEAD..template/main` and
+   `git diff --stat HEAD...template/main`, and summarize in plain English.
+   Specifically call out anything that affects how I build or what the SDK allows:
+   build files (build.gradle, build.gradle.kts, libs.versions.toml,
+   consumer-rules.pro), the build guardrail plugin under `plugin/`, the SDK's
+   public API or UI components under `sdk/`, the `.claude/commands` skills (these
+   sync commands may update themselves), and setup/docs. Also note whether any file
+   I've changed overlaps with the template's changes — that's what predicts a
+   conflict.
+
+5. **Merge.** Run `git merge template/main`.
+
+6a. **If it merges cleanly:** tell me it worked and list the files that changed.
+
+6b. **If there are conflicts:** STOP. Do NOT resolve them yourself — this is the
+    most important rule in this command. List exactly which files conflict. For
+    each, show me the conflicting section and explain, in plain language, what the
+    template changed versus what I have. Then give me two clear choices: (a) walk
+    me through resolving a specific file, or (b) run `git merge --abort`, which
+    safely undoes the entire merge and puts me back exactly where I started. Wait
+    for my decision. Do not choose for me.
+
+    Note on files I've made my own: once I've started a real tool, some files are
+    deliberately *mine* and will predictably conflict with the template — most of
+    all `README.md`, the "What this is" section of `CLAUDE.md`, `tool/lighttool.toml`
+    (my id/label/permissions), and my renamed tool package under `tool/src`. For
+    those, the likely answer is to keep my version (`git checkout --ours <file>`),
+    but still show me the template's change first so I can copy over by hand
+    anything real I'd want (e.g. an updated "from SDK source" fact in CLAUDE.md).
+    Conversely, for shared scaffolding I have *not* customized (the guardrail
+    `plugin/`, `sdk/`, the `.claude/commands` skills), the template's version is
+    usually the one to take — but confirm with me, don't assume.
+
+7. **Verify before trusting it.** Once the merge is committed (clean or resolved),
+   rebuild and run the guardrail checks: `./gradlew :tool:check`. If it fails —
+   especially because the guardrail plugin was tightened or an SDK component my
+   tool uses changed — tell me plainly and stop; do not push a broken sync.
+   Remind me that full confidence still needs a test on the phone or the LightOS
+   emulator before I rely on it.
+
+8. **Merge the branch into main.** Only after it builds:
+   - Push the branch with `git push -u origin HEAD`.
+   - If a PR for this branch already exists, it's now updated — point me to it.
+     Otherwise open one into main, e.g.
+     `gh pr create --base main --title "Sync tool template"` (or fold the sync into
+     the feature branch's existing PR).
+   - Pushing my own verified branch and opening/updating its PR is routine, so you
+     can do that without asking. But summarize what will land on `main` and let me
+     click the final merge myself, unless I explicitly tell you to merge it for me.
+   - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
+     "Gradle check" fails with a **401 Unauthorized** fetching a
+     `com.thelightphone…` package, that is NOT a code problem — this repo is just
+     missing its `GH_CI_USER` / `GH_CI_TOKEN` secrets. See the "CI / GitHub Actions
+     secrets" note in CLAUDE.md for the one-time fix. Do not treat a 401 as a broken
+     sync.
