@@ -32,6 +32,8 @@ and changing fast.
   NOT in `build.gradle.kts`. You cannot set `applicationId`/`versionCode`/
   `versionName`/`namespace` in the build script — the plugin generates the
   AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
+- `versionName` must be `major.minor.patch` semver (e.g. `0.0.1`) — the plugin now
+  rejects anything else (`LightToolMetadata.validateVersionName`). `"1.0"` fails; use `"1.0.0"`.
 - The SDK library you build against is `sdk/client`; shared UI is in `sdk/ui`.
 
 ### Navigation
@@ -49,9 +51,12 @@ The `com.thelightphone.light-sdk` plugin (`plugin/.../LightSdkPlugin.kt`) fails 
 build if you pull in anything off the allow-list. Allowed deps include: Compose,
 `activity-compose`, coroutines, `androidx.lifecycle`, `androidx.datastore`,
 `androidx.room`, `androidx.work`, `androidx.startup`, okhttp, ktor,
-kotlinx-serialization, kotlinx-io, `androidx.core:core-splashscreen`,
-`org.unifiedpush.android:connector`, `com.thelightphone.lp3keyboard`. The exact
-allow-list is source of truth in `plugin/.../LightToolMetadata.kt` — re-check it.
+kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
+`org.bouncycastle:bcprov-jdk18on` (crypto provider), `androidx.core:core-splashscreen`,
+`org.unifiedpush.android:connector`, and the LP3 keyboard
+(`com.thelightphone.lp3keyboard` / `com.github.lightphone:light-keyboard`). The exact
+allow-list is source of truth in `plugin/.../LightSdkPlugin.kt` (`ALLOWED_DEPENDENCIES`)
+— re-check it; it grows most syncs.
 Blocked: raw Android APIs — `android.content.Context`/`Intent`/`BroadcastReceiver`,
 `LocalContext.current`, `startActivity`, `getSystemService`, reflection.
 Use the `lightContext` wrapper instead of a raw Context.
@@ -77,6 +82,42 @@ Use the `lightContext` wrapper instead of a raw Context.
   camera surfaces, that has to be added in the SDK (`sdk/ui` + `sdk/client`), not the
   tool — re-verify what the SDK exposes after each `/sync-upstream`.
 
+### Audio (playback, recording, capture, synthesis)
+- The tool never touches a raw Android audio API. The entry point is the `LightAudio`
+  factory, built from the screen's `sealedActivity`:
+  `val audio = DefaultLightAudio(sealedActivity)`. Source:
+  `sdk/client/.../audio/LightAudio.kt`. It exposes four builders, one per job:
+  - `newPlayer(usage)` → `LightAudioPlayer`: file/asset/URL playback (ExoPlayer under
+    the hood). Feed it a queue of `LightAudioItem` (`LightAudioSource.FileSource` /
+    `AssetSource` / `UrlSource` + `LightMediaMetadata`). Reactive `StateFlow`s:
+    `positionMs`, `durationMs`, `isPlaying`, `currentMediaItemIndex`. Controls:
+    `play/pause/stop/seekTo`, `skipForward`/`skipBack` (15s), `skipToNext/Previous`;
+    props `speed`, `skipSilence`, `pauseAtEndOfMediaItems`. Manages audio focus
+    automatically (ducks on transient loss, pauses/resumes). Call `release()` when done.
+  - `newRecorder(cfg)` → `LightAudioRecorder`: mic → encoded file. `RecorderConfig`.
+  - `newCapture(cfg)` → `LightAudioCapture`: raw PCM mic stream as a `Flow` of buffers,
+    for real-time processing/visualization. `CaptureConfig` can request `MicSource.Unprocessed`.
+  - `newVoice(usage, sampleRate)` → `LightAudioVoice`: low-level monophonic PCM sink for
+    synthesis/tones; use several voices for overlapping sounds.
+- `LightAudioUsage` (`Music` / `Speech` / `Alarm` / `VoiceCall`) sets the Android audio
+  attributes — pick the one matching the sound so the OS uses the right volume stream and
+  focus policy.
+- Recording/capture require the `RECORD_AUDIO` permission in `lighttool.toml`. LightOS
+  drives the grant; the SDK throws a typed `LightAudio*Exception` if it's denied.
+- Foreground audio is supported (playback survives when the tool isn't front-most).
+- Full worked reference: `examples/audio-demo/`.
+
+### Haptics
+- Two pieces: `LightHapticFeedback` (sdk/ui) does the vibration — `click(context)` is a
+  45ms one-shot tuned for the LP3's slow motor, or `vibrateForDuration(context, dur)`;
+  `LightHapticsManager` (sdk/client) exposes the user's **global** haptics preference
+  (fetched from the LightOS server) via `rememberHapticsEnabled(): StateFlow<Boolean>`.
+- Mostly automatic: `LightClickable` vibrates on tap already, gated by
+  `enabled && hapticsEnabled(param) && userHapticsEnabled(global)`. So SDK clickables get
+  haptics for free and honor the user's system-wide toggle — no wiring needed. Opt a
+  specific control out with `hapticsEnabled = false`. Keep it subtle; it is not a
+  re-engagement mechanic (see the design ethos above).
+
 ### Local storage (all provided via `lightContext`)
 - Key/value: `lightContext.dataStore` (`DataStore<Preferences>`, androidx.datastore).
 - Structured/relational: Room via `lightContext.buildDatabase(MyDb::class.java, "name")`
@@ -92,7 +133,10 @@ Use the `lightContext` wrapper instead of a raw Context.
 
 ### Build & sideload
 - Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
-  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`).
+  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`). Note the LP3 keyboard now
+  resolves from **JitPack** (`com.github.lightphone:light-keyboard`, a public repo added
+  in `settings.gradle.kts`), so it no longer needs the token — but other SDK artifacts
+  still do.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails).
 - Sideload: `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
@@ -124,6 +168,15 @@ Use the `lightContext` wrapper instead of a raw Context.
 - `README.md` is intentionally yours, not upstream's; keep your build/setup notes here
   in CLAUDE.md so a sync rarely conflicts. Re-verify every "from SDK source" fact above
   after a sync, since file paths and APIs shift.
+- **Known post-sync gotchas** (things that can turn a green build red after a sync):
+  - **Icons.** The Aug-2026 SDK deleted all `ic_*_black` drawables and renamed the toggle
+    icons (`ic_toggle_on_white` → `ic_toggle_state_off_white`, and the on/off pair
+    swapped). A tool referencing a deleted/renamed drawable **by name** breaks — go
+    through the `LightIcons` API instead of raw drawable ids.
+  - **Semver `versionName`.** Enforcement landed in the same window; a non-semver
+    `versionName` (e.g. `"1.0"`) now fails `./gradlew check`. Bump it to `major.minor.patch`.
+  - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
+    LightOS emulator — a green `check` proves it builds, not that it runs.
 
 ## CI / GitHub Actions secrets (one-time setup per repo)
 - The repo ships a CI workflow (`.github/workflows/pr-check.yml`) that runs
