@@ -52,7 +52,9 @@ build if you pull in anything off the allow-list. Allowed deps include: Compose,
 `activity-compose`, coroutines, `androidx.lifecycle`, `androidx.datastore`,
 `androidx.room`, `androidx.work`, `androidx.startup`, okhttp, ktor,
 kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
-`org.bouncycastle:bcprov-jdk18on` (crypto provider), `androidx.core:core-splashscreen`,
+`org.bouncycastle:bcprov-jdk18on` (crypto provider), `com.google.zxing:core`
+(barcode encode/decode), `org.sol4k:sol4k` (+ `tweetnacl`, `utilities` — Solana),
+`androidx.core:core-splashscreen`,
 `org.unifiedpush.android:connector`, and the LP3 keyboard
 (`com.thelightphone.lp3keyboard` / `com.github.lightphone:light-keyboard`). The exact
 allow-list is source of truth in `plugin/.../LightSdkPlugin.kt` (`ALLOWED_DEPENDENCIES`)
@@ -72,6 +74,12 @@ Use the `lightContext` wrapper instead of a raw Context.
   notifications, etc. — check the source for the current set).
 - Runtime request: `rememberPermissionRequestLauncher(Manifest.permission.X)`
   then `.launch()`; check with `checkPermission(...)`.
+- **`capabilities = [...]`** (new, Aug 2026) is a *separate* `lighttool.toml` list for
+  opt-in SDK features that need manifest plumbing beyond a plain permission. Allow-list:
+  `LightToolPolicy.ALLOWED_CAPABILITIES` in `plugin/.../LightToolMetadata.kt` — currently
+  just `"detached-audio"`. A capability generates its own permissions, so hand-writing
+  one of those permissions is now a **build error** telling you to declare the capability
+  instead. Don't list both.
 
 ### Camera / scanning
 - The tool cannot own the camera directly: the guardrail blocks `LocalContext`, and
@@ -87,7 +95,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   factory, built from the screen's `sealedActivity`:
   `val audio = DefaultLightAudio(sealedActivity)`. Source:
   `sdk/client/.../audio/LightAudio.kt`. It exposes four builders, one per job:
-  - `newPlayer(usage)` → `LightAudioPlayer`: file/asset/URL playback (ExoPlayer under
+  - `newPlayer(usage, playback)` → `LightAudioPlayer`: file/asset/URL playback (ExoPlayer under
     the hood). Feed it a queue of `LightAudioItem` (`LightAudioSource.FileSource` /
     `AssetSource` / `UrlSource` + `LightMediaMetadata`). Reactive `StateFlow`s:
     `positionMs`, `durationMs`, `isPlaying`, `currentMediaItemIndex`. Controls:
@@ -105,7 +113,29 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Recording/capture require the `RECORD_AUDIO` permission in `lighttool.toml`. LightOS
   drives the grant; the SDK throws a typed `LightAudio*Exception` if it's denied.
 - Foreground audio is supported (playback survives when the tool isn't front-most).
+- **Detached playback** (new, Aug 2026): pass `LightAudioPlayback.Detached` to
+  `newPlayer(...)` and playback keeps running in a foreground service after the tool's
+  activity is destroyed; a later screen reconnects to the same session. Requires
+  `capabilities = ["detached-audio"]` in `lighttool.toml` — without it the SDK throws
+  `LightAudioPlayerException` telling you to add it. Only **one** detached player handle
+  may exist at a time, and reconnecting must use the same `LightAudioUsage` as the live
+  session. Source: `sdk/client/.../audio/LightAudioService.kt`,
+  `DetachedSessionState.kt`; rationale in `docs/design_decisions/detached_audio.md`.
 - Full worked reference: `examples/audio-demo/`.
+
+### NFC (new, Aug 2026)
+- Entry point mirrors audio: `val nfc = DefaultLightNfc(sealedActivity)`. Source:
+  `sdk/client/.../nfc/LightNfc.kt`. Read-only — this is a **reader**, no card emulation.
+- `nfc.availability` → `LightNfcAvailability` (`Unsupported` / `PermissionMissing` /
+  `Disabled` / `Ready`). Note it can be genuinely unknown early; don't render
+  "unsupported" before the adapter has reported in.
+- `nfc.newReader(LightNfcReaderConfig(...))` → `LightNfcReader`, emitting `LightNfcTap`
+  (serial number + decoded NDEF `records`, with `.text` / `.uri` shortcuts). Config
+  covers `technologies` (NfcA/B/F/V), `skipNdefCheck`, `platformSounds`,
+  `presenceCheckDelayMs`.
+- Requires `android.permission.NFC` in `lighttool.toml` permissions.
+- Ready-made UI: `LightNfcTapReader(state, onBack, ...)` in `sdk/ui`, driven by a
+  `LightNfcTapState` — it already renders the disabled/no-permission/unsupported copy.
 
 ### Haptics
 - Two pieces: `LightHapticFeedback` (sdk/ui) does the vibration — `click(context)` is a
