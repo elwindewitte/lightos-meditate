@@ -88,3 +88,22 @@ Follow these steps in order and do not skip the safety checks.
      missing its `GH_CI_USER` / `GH_CI_TOKEN` secrets. See the "CI / GitHub Actions
      secrets" note in CLAUDE.md for the one-time fix. Do not treat a 401 as a broken
      sync.
+
+9. **Explain it like I'm 5.** Always finish with a short section titled
+   **"What changed, in plain words"** covering everything new since my last sync.
+   This is not optional and not a replacement for the technical summary above — it
+   comes *after* it, for the same changes.
+   - Write it for someone who does not know Android, Gradle, or Kotlin. No jargon.
+     If a technical term is unavoidable, define it in the same sentence in everyday
+     language.
+   - One short bullet per meaningful change. Say **what the SDK can now do that it
+     couldn't before**, not which files moved. "Your tool can now read those little
+     tap-to-pay chips in cards and stickers" beats "added `LightNfcReader` in
+     `sdk/client/.../nfc/`".
+   - For each bullet, add whether it affects me: "you don't need to do anything",
+     "this is only relevant if you want X", or "⚠️ this could break your tool —
+     here's what to check".
+   - Call out anything that is now *forbidden* or *required* where it wasn't before
+     (a stricter build rule, a new field I must add), because those are what turn a
+     working build red later.
+   - If nothing came in, say so plainly: "nothing new since last time".
