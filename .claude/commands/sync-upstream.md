@@ -73,12 +73,32 @@ Follow these steps in order and do not skip the safety checks.
    Remind me that full confidence still needs a test on the phone or the LightOS
    emulator before I rely on it.
 
+   Two failures here are **environment, not the sync** — fix them and re-run rather
+   than reporting the sync as broken. Say plainly that that's what happened:
+   - `Unable to locate a Java Runtime` — no Java on PATH.
+   - `Cannot find a Java installation … matching {languageVersion=17}` — the Java
+     found is too new (Android Studio's bundled one does this); the build pins 17.
+
+   Either way, set `JAVA_HOME` to a real JDK 17 and re-run, e.g.
+   `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`.
+
+   Note too that `check` only proves the code *compiles*. It cannot catch a changed
+   visual default (spacing, padding, icon size) in an SDK component my screens use.
+   If the diff touched anything under `sdk/ui`, say so and tell me to eyeball those
+   screens on the emulator.
+
 8. **Merge the branch into main.** Only after it builds:
    - Push the branch with `git push -u origin HEAD`.
    - If a PR for this branch already exists, it's now updated — point me to it.
-     Otherwise open one into main, e.g.
-     `gh pr create --base main --title "Sync upstream SDK"` (or fold the sync into
-     the feature branch's existing PR).
+     Otherwise open one into main (or fold the sync into the feature branch's
+     existing PR). **Always name my repo and branch explicitly:**
+     `gh pr create --repo <me>/<my-repo> --base main --head <branch> --title "Sync upstream SDK"`.
+     Left to itself, `gh` sees the `upstream` remote, decides this is a fork of the
+     SDK, and tries to open the PR against `lightphone/light-sdk` — which fails with
+     "No commits between lightphone:main and …". That error is the wrong-repo guess,
+     not a problem with my branch.
+   - Put the technical summary from step 4 in the PR body, so the PR explains itself
+     later.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
@@ -89,7 +109,23 @@ Follow these steps in order and do not skip the safety checks.
      secrets" note in CLAUDE.md for the one-time fix. Do not treat a 401 as a broken
      sync.
 
-9. **Explain it like I'm 5.** Always finish with a short section titled
+9. **Write down what the sync taught you.** CLAUDE.md is the durable record of "what
+   the SDK can do" — a sync is the moment it goes stale. On the same branch, update it
+   and offer the change as part of the PR:
+   - Add a short section for each genuinely new capability, in the style of the
+     existing ones (what it is, the entry point, the source file, any permission or
+     `lighttool.toml` requirement).
+   - Correct any existing "from SDK source" fact the diff contradicts — a renamed
+     API, a changed default, a moved file, a new build rule. A wrong fact in CLAUDE.md
+     is worse than a missing one, because it gets trusted.
+   - Add anything that would have tripped you up to the "Known post-sync gotchas"
+     list, so the next sync is easier than this one.
+   - Mark a capability that is only half-landed as such. If the SDK added internal or
+     OS-side plumbing with no tool-facing API yet, say so explicitly and say not to
+     design around it — otherwise it reads as usable.
+   - Note the SDK version number if it changed.
+
+10. **Explain it like I'm 5.** Always finish with a short section titled
    **"What changed, in plain words"** covering everything new since my last sync.
    This is not optional and not a replacement for the technical summary above — it
    comes *after* it, for the same changes.
@@ -100,10 +136,24 @@ Follow these steps in order and do not skip the safety checks.
      couldn't before**, not which files moved. "Your tool can now read those little
      tap-to-pay chips in cards and stickers" beats "added `LightNfcReader` in
      `sdk/client/.../nfc/`".
+   - Lead with *why I'd care*, then the mechanism. Where it helps, name the moment it
+     matters: "a user who paused a podcast, wandered off, and came back can still hit
+     play" lands better than "the idle timeout went from 1 to 15 minutes".
    - For each bullet, add whether it affects me: "you don't need to do anything",
      "this is only relevant if you want X", or "⚠️ this could break your tool —
      here's what to check".
+   - Order the bullets by how much they could hurt me: anything that could break my
+     tool or that I must act on first, pure additions after, cosmetic last.
    - Call out anything that is now *forbidden* or *required* where it wasn't before
      (a stricter build rule, a new field I must add), because those are what turn a
-     working build red later.
+     working build red later. If nothing changed there, say so — "nothing new is
+     banned, so this sync can't turn a working build red on you" is genuinely
+     reassuring and takes one line.
+   - Be honest about what I *can't* use yet. If something arrived only as internal
+     plumbing, say "the groundwork is there but there's no button for your tool to
+     press yet — don't plan around it".
+   - Don't dress up a change as more than it is. A default spacing tweak is "the row
+     of buttons sits a hair higher, take a look" — not a feature.
+   - End by telling me what, if anything, is left for me to do: click merge, look at a
+     screen on the emulator, set a secret. If the answer is nothing, say that.
    - If nothing came in, say so plainly: "nothing new since last time".

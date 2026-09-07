@@ -119,7 +119,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   `capabilities = ["detached-audio"]` in `lighttool.toml` — without it the SDK throws
   `LightAudioPlayerException` telling you to add it. Only **one** detached player handle
   may exist at a time, and reconnecting must use the same `LightAudioUsage` as the live
-  session. Source: `sdk/client/.../audio/LightAudioService.kt`,
+  session. A detached session that is **paused with no tool holding the handle** is torn
+  down after an idle timeout — raised from 60s to **15 minutes** in SDK 0.1.1
+  (`IDLE_STOP_MS`), so a user can wander off and still resume. Active playback is never
+  subject to it. Source: `sdk/client/.../audio/LightAudioService.kt`,
   `DetachedSessionState.kt`; rationale in `docs/design_decisions/detached_audio.md`.
 - Full worked reference: `examples/audio-demo/`.
 
@@ -136,6 +139,25 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Requires `android.permission.NFC` in `lighttool.toml` permissions.
 - Ready-made UI: `LightNfcTapReader(state, onBack, ...)` in `sdk/ui`, driven by a
   `LightNfcTapState` — it already renders the disabled/no-permission/unsupported copy.
+
+### Connectivity (new, Sep 2026 — SDK 0.1.1)
+- `lightContext.connectivity` → `LightConnectivity` (`sdk/client/.../LightConnectivity.kt`).
+  Read-only network state; no raw `ConnectivityManager` in the tool.
+- `currentStatus: NetworkStatus` for a one-shot read; `observeNetworkStatus(): Flow<NetworkStatus>`
+  for live updates (already `distinctUntilChanged().conflate()`, and it unregisters its
+  callback when the flow is cancelled — just collect it from a scope).
+- `NetworkStatus(isConnected, isWifi, isMetered)`. `isMetered` is true unless the network
+  reports `NET_CAPABILITY_NOT_METERED` — i.e. treat "unknown" as metered, so it's the right
+  signal for "should I hold off on a big download?".
+- Both members are annotated `@RequiresPermission(ACCESS_NETWORK_STATE)`. That permission is
+  not currently in `LightToolPolicy`'s allow-list for `lighttool.toml` — the SDK library
+  declares it, so a tool doesn't hand-declare it. Verify on the emulator before relying on it.
+
+### Dialer (partial, Sep 2026 — SDK 0.1.1)
+- `LightServiceMethod.OpenDialer(phoneNumber)` exists in `sdk/shared`, handled in
+  `LightSdkService` and dispatched to a `LightSdkServer.onOpenDialer` hook the enclosing
+  LightOS app sets. **This is OS-side plumbing — there is no tool-facing wrapper yet.**
+  Don't design around it until the SDK exposes something on `lightContext` / the screen API.
 
 ### Haptics
 - Two pieces: `LightHapticFeedback` (sdk/ui) does the vibration — `click(context)` is a
@@ -162,6 +184,13 @@ Use the `lightContext` wrapper instead of a raw Context.
   unresponsive. This bites hard; give every editor a unique title.
 
 ### Build & sideload
+- **Java: the build needs JDK 17**, and a bare `./gradlew` may not find one. Two failure
+  modes seen on macOS: no `java` on PATH at all ("Unable to locate a Java Runtime"), or a
+  JDK that's too new — Android Studio's bundled JBR fails with *"Cannot find a Java
+  installation … matching {languageVersion=17}"* because the plugin's toolchain pins 17.
+  Fix by pointing `JAVA_HOME` at a real 17, e.g.
+  `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
+  (`brew install openjdk@17` if missing). Neither error means the sync or the code is broken.
 - Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
   `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`). Note the LP3 keyboard now
   resolves from **JitPack** (`com.github.lightphone:light-keyboard`, a public repo added
@@ -205,6 +234,15 @@ Use the `lightContext` wrapper instead of a raw Context.
     through the `LightIcons` API instead of raw drawable ids.
   - **Semver `versionName`.** Enforcement landed in the same window; a non-semver
     `versionName` (e.g. `"1.0"`) now fails `./gradlew check`. Bump it to `major.minor.patch`.
+  - **Silent UI-default changes.** SDK 0.1.1 changed `LightBottomBar`'s default
+    `topPadding` from 1 grid unit to `0.dp` (and `LightTextInputEditor` dropped its
+    explicit `topPadding = 0.dp` override). This compiles fine and only shows up as a
+    shifted layout — so `./gradlew check` will not catch it. After a sync, eyeball any
+    screen using SDK chrome on the emulator; pass `topPadding` explicitly to pin spacing.
+  - **`gh pr create` picking the wrong base repo.** With an `upstream` remote present, `gh`
+    treats this repo as a fork and tries to open the PR against `lightphone/light-sdk`
+    ("No commits between lightphone:main and …"). Always pass the repo and branch
+    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`.
   - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
     LightOS emulator — a green `check` proves it builds, not that it runs.
 
