@@ -23,7 +23,7 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
-relative to the repo root. Re-verify after each `/sync-upstream` — the SDK is early
+relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
 and changing fast.
 
 ### Where the tool code goes
@@ -88,7 +88,7 @@ Use the `lightContext` wrapper instead of a raw Context.
 - The SDK ships `LightQrCodeScanner` (QR only), which handles the permission flow.
   Source: `sdk/ui/.../LightQrCodeScanner.kt`. If a tool needs more symbologies or other
   camera surfaces, that has to be added in the SDK (`sdk/ui` + `sdk/client`), not the
-  tool — re-verify what the SDK exposes after each `/sync-upstream`.
+  tool — re-verify what the SDK exposes after each `/sync-sdk`.
 
 ### Audio (playback, recording, capture, synthesis)
 - The tool never touches a raw Android audio API. The entry point is the `LightAudio`
@@ -206,7 +206,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   onto the phone through the **Dashboard**, but it is not shipped yet. Until it lands,
   do the full dev loop on the LightOS emulator instead. Source (2026):
   https://github.com/orgs/lightphone/discussions/70
-  Re-check this after each `/sync-upstream` in case Dashboard install has shipped.
+  Re-check this after each `/sync-sdk` in case Dashboard install has shipped.
 - Full-fidelity testing (permissions, service binding) runs on the LightOS emulator set
   up as a system app — see `docs/system_app/`.
 
@@ -214,8 +214,11 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Two independent, self-contained sync commands keep a repo current. Each one adds its
   own git remote if it's missing (remotes live in `.git/config` and are never cloned),
   fetches, then does the safe branch-first merge — neither assumes the other has run:
-  - `/sync-upstream` — pulls the Light SDK from `lightphone/light-sdk` (remote:
+  - `/sync-sdk` — pulls the Light SDK from `lightphone/light-sdk` (remote:
     `upstream`). Use it in the template *or* straight in a tool repo (sdk → tool).
+    Renamed from `/sync-upstream` (Sep 2026) — same command, clearer name. If your repo
+    still has `.claude/commands/sync-upstream.md` after a `/sync-template`, delete it so
+    only one copy remains.
   - `/sync-template` — pulls this tool template from `elwindewitte/lightos-tool`
     (remote: `template`). Use it in a tool repo to pick up template-level changes,
     including newer versions of the sync skills themselves (template → tool).

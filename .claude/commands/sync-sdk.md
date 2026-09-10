@@ -1,11 +1,14 @@
 ---
-description: Sync the latest Light SDK changes from upstream on a branch, verify, then merge into main — pausing if anything conflicts
+description: Sync the latest Light SDK changes from the SDK repo on a branch, verify, then merge into main — pausing if anything conflicts
 ---
 
-Sync this repo with the upstream Light SDK. The workflow is: bring upstream's
-changes onto a **branch** first, verify everything still builds there, and only
-then merge into `main`. Never merge upstream straight onto `main` — the branch is
+Sync this repo with the Light SDK (`lightphone/light-sdk`). The workflow is: bring
+the SDK's changes onto a **branch** first, verify everything still builds there, and
+only then merge into `main`. Never merge the SDK straight onto `main` — the branch is
 what keeps `main` safe and gives us a place to test before trusting the sync.
+
+(The git remote for the SDK is still called `upstream`, the usual git name for
+"the repo this one was forked from" — only this command's name changed.)
 
 This is a **self-contained** sync — it does not depend on any other sync having
 run. Use it to pull the SDK straight into whatever repo I'm in (sdk → tool
@@ -24,9 +27,9 @@ Follow these steps in order and do not skip the safety checks.
 2. **Pick the branch to sync on.** Tell me which branch I'm on, then make sure we
    sync on a branch — never directly on `main`:
    - If I'm already on a feature branch I'm working on, we can sync on it; the
-     upstream changes will ride along with that branch's PR into `main`.
+     SDK changes will ride along with that branch's PR into `main`.
    - If I'm on `main`, do NOT merge here. Create a dedicated sync branch first
-     with `git switch -c sync-upstream` (if that name already exists, add a short
+     with `git switch -c sync-sdk` (if that name already exists, add a short
      date suffix), and tell me you've done so and why.
    - Either way, state the branch we'll sync on before going further.
 
@@ -92,7 +95,7 @@ Follow these steps in order and do not skip the safety checks.
    - If a PR for this branch already exists, it's now updated — point me to it.
      Otherwise open one into main (or fold the sync into the feature branch's
      existing PR). **Always name my repo and branch explicitly:**
-     `gh pr create --repo <me>/<my-repo> --base main --head <branch> --title "Sync upstream SDK"`.
+     `gh pr create --repo <me>/<my-repo> --base main --head <branch> --title "Sync Light SDK"`.
      Left to itself, `gh` sees the `upstream` remote, decides this is a fork of the
      SDK, and tries to open the PR against `lightphone/light-sdk` — which fails with
      "No commits between lightphone:main and …". That error is the wrong-repo guess,
