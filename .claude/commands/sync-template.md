@@ -7,16 +7,16 @@ Sync this repo with the **tool template** it was created from
 scaffolding — the SDK modules, the build guardrail plugin, CLAUDE.md, and these
 `.claude/commands` skills themselves — so pulling from it keeps my tool current
 with template-level improvements (including newer versions of these very sync
-skills). The workflow is the same as `/sync-upstream`: bring the template's
+skills). The workflow is the same as `/sync-sdk`: bring the template's
 changes onto a **branch** first, verify everything still builds, and only then
 merge into `main`. Never merge the template straight onto `main` — the branch is
 what keeps `main` safe and gives us a place to test before trusting the sync.
 
 This is a **self-contained** sync — it does not depend on any other sync having
 run, and it does not assume the template is itself up to date with the SDK. It's a
-sibling of `/sync-upstream`, not a step after it. Depending on how I work, the
+sibling of `/sync-sdk`, not a step after it. Depending on how I work, the
 order may be sdk → template → tool, or I may sync the SDK straight into this tool
-with `/sync-upstream` (sdk → tool) and use this command only when I want the
+with `/sync-sdk` (sdk → tool) and use this command only when I want the
 template's own changes. Run whichever you need, in any order.
 
 I am new to git and cannot resolve conflicts myself, so your job is to keep me
