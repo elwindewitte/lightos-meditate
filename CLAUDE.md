@@ -24,7 +24,7 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
 relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
-and changing fast. **Current SDK version: 0.1.2** (`gradle.properties` `sdkVersion`).
+and changing fast. **Current SDK version: 0.2.0** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -34,6 +34,12 @@ and changing fast. **Current SDK version: 0.1.2** (`gradle.properties` `sdkVersi
   AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
 - `versionName` must be `major.minor.patch` semver (e.g. `0.0.1`) — the plugin now
   rejects anything else (`LightToolMetadata.validateVersionName`). `"1.0"` fails; use `"1.0.0"`.
+- `serverPackage` (in `lighttool.toml`) **must be `com.lightos`** since SDK 0.2.0 — any
+  other value fails the build (`LightToolMetadata.validateServerPackage`) unless you pass
+  `-DlightSdk.allowAltServerPackage=true`. For the LightOS emulator, set
+  `serverPackage = "com.thelightphone.sdk.emulator"` *and* build with that flag, e.g.
+  `./gradlew :tool:installDebug -DlightSdk.allowAltServerPackage=true`
+  (`docs/system_app/README.md` §9). Set it back to `com.lightos` before submitting.
 - The SDK library you build against is `sdk/client`; shared UI is in `sdk/ui`.
 
 ### Navigation
@@ -48,7 +54,9 @@ and changing fast. **Current SDK version: 0.1.2** (`gradle.properties` `sdkVersi
 
 ### What you're allowed to use (guardrail is a Gradle plugin)
 The `com.thelightphone.light-sdk` plugin (`plugin/.../LightSdkPlugin.kt`) fails the
-build if you pull in anything off the allow-list. Allowed deps include: Compose,
+build if you pull in anything off the allow-list. Since SDK 0.2.0 it also rejects
+**non-exact versions** — `1.+`, ranges like `[1,2)`, `latest.*`, and `-SNAPSHOT` all fail
+(`LightSdkPlugin.findVersionViolation`); pin exact versions. Allowed deps include: Compose,
 `activity-compose`, coroutines, `androidx.lifecycle`, `androidx.datastore`,
 `androidx.room`, `androidx.work`, `androidx.startup`, okhttp, ktor,
 kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
@@ -56,11 +64,15 @@ kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
 (barcode encode/decode), `org.sol4k:sol4k` (+ `tweetnacl`, `utilities` — Solana),
 `androidx.core:core-splashscreen`,
 `org.unifiedpush.android:connector`, `com.thelightphone.toolmanager` (added SDK 0.1.2 —
-the Tool Manager client/server libs, see below), and the LP3 keyboard
+the Tool Manager client/server libs, see below), `androidx.media3`,
+`de.connect2x.trixnity:trixnity-client*` (Matrix chat SDK; added 0.2.0), and the LP3 keyboard
 (`com.thelightphone.lp3keyboard` / `com.github.lightphone:light-keyboard`, now v0.0.19).
 The exact
-allow-list is source of truth in `plugin/.../LightSdkPlugin.kt` (`ALLOWED_DEPENDENCIES`)
-— re-check it; it grows most syncs.
+allow-list is source of truth in
+`plugin/src/main/resources/com/thelightphone/plugin/allowed-dependencies.txt` (moved out of
+`LightSdkPlugin.kt` in SDK 0.2.0; loaded into `ALLOWED_DEPENDENCIES`) — re-check it; it
+grows most syncs. Matching is stricter too: an entry without `:` matches that group and its
+subgroups only (`androidx.room` no longer matches `androidx.roomx`).
 Blocked: raw Android APIs — `android.content.Context`/`Intent`/`BroadcastReceiver`,
 `LocalContext.current`, `startActivity`, `getSystemService`, reflection.
 Use the `lightContext` wrapper instead of a raw Context.
@@ -79,7 +91,11 @@ Use the `lightContext` wrapper instead of a raw Context.
 - **`capabilities = [...]`** (new, Aug 2026) is a *separate* `lighttool.toml` list for
   opt-in SDK features that need manifest plumbing beyond a plain permission. Allow-list:
   `LightToolPolicy.ALLOWED_CAPABILITIES` in `plugin/.../LightToolMetadata.kt` — currently
-  `"detached-audio"` and `"tool-manager-provider"` (added SDK 0.1.2). A capability generates
+  `"detached-audio"`, `"tool-manager-provider"` (added SDK 0.1.2), and (added SDK 0.2.0)
+  `"audio-dash"` (puts `media3-exoplayer-dash` on your classpath, at the SDK's media3
+  version, for DASH streams) and `"cleartext-http"` (sets `usesCleartextTraffic="true"`
+  so the tool can reach plain-`http://` servers, e.g. a NAS at `192.168.x`). Docs:
+  `docs/tool_metadata/README.md`. A capability generates
   its own permissions, so hand-writing one of those permissions is now a **build error**
   telling you to declare the capability instead. Don't list both.
 - **Some permissions imply another one** (new, SDK 0.1.2): declaring
@@ -101,13 +117,23 @@ Use the `lightContext` wrapper instead of a raw Context.
   factory, built from the screen's `sealedActivity`:
   `val audio = DefaultLightAudio(sealedActivity)`. Source:
   `sdk/client/.../audio/LightAudio.kt`. It exposes four builders, one per job:
-  - `newPlayer(usage, playback)` → `LightAudioPlayer`: file/asset/URL playback (ExoPlayer under
-    the hood). Feed it a queue of `LightAudioItem` (`LightAudioSource.FileSource` /
-    `AssetSource` / `UrlSource` + `LightMediaMetadata`). Reactive `StateFlow`s:
-    `positionMs`, `durationMs`, `isPlaying`, `currentMediaItemIndex`. Controls:
-    `play/pause/stop/seekTo`, `skipForward`/`skipBack` (15s), `skipToNext/Previous`;
-    props `speed`, `skipSilence`, `pauseAtEndOfMediaItems`. Manages audio focus
-    automatically (ducks on transient loss, pauses/resumes). Call `release()` when done.
+  - `newPlayer(LightPlayerSpec(usage, playback, cache))` → `LightAudioPlayer`: file/asset/URL
+    playback (ExoPlayer under the hood). **Changed in SDK 0.2.0** — it used to be
+    `newPlayer(usage, playback)`. Feed it a queue of `LightAudioItem`
+    (`LightAudioSource.FileSource` / `AssetSource` / `UrlSource` + `LightMediaMetadata`,
+    plus an optional stable `id` — defaults to the URL; set it for rotating signed URLs so
+    the cache still hits). Reactive `StateFlow`s: `positionMs`, `durationMs`, `isPlaying`,
+    `currentMediaItemIndex`, `queue` (`List<LightQueueItem>`), `availability`
+    (`LightAudioPlayerAvailability`, now incl. `Refused`). Controls: `play/pause/stop/seekTo`,
+    `seekToDefaultPosition(index)`, `skipToNext/Previous`; queue editing
+    `addMediaItem` / `removeMediaItem` / `moveMediaItem` / `replaceMediaItem` (0.2.0).
+    **`skipForward`/`skipBack` (15s) were removed in 0.2.0** — do it yourself with
+    `seekTo(positionMs ± 15_000)` clamped to `durationMs`. Props `speed`, `skipSilence`,
+    `pauseAtEndOfMediaItems`. Manages audio focus automatically (ducks on transient loss,
+    pauses/resumes). Call `release()` when done.
+  - `LightMediaCache(name, sizeBytes)` in the spec gives streamed audio an on-disk LRU
+    cache keyed by `LightAudioItem.id` (`sdk/client/.../audio/LightMediaCache.kt`). Reusing
+    a cache name with a different size in one process throws `IllegalArgumentException`.
   - `newRecorder(cfg)` → `LightAudioRecorder`: mic → encoded file. `RecorderConfig`.
   - `newCapture(cfg)` → `LightAudioCapture`: raw PCM mic stream as a `Flow` of buffers,
     for real-time processing/visualization. `CaptureConfig` can request `MicSource.Unprocessed`.
@@ -124,8 +150,8 @@ Use the `lightContext` wrapper instead of a raw Context.
   activity is destroyed; a later screen reconnects to the same session. Requires
   `capabilities = ["detached-audio"]` in `lighttool.toml` — without it the SDK throws
   `LightAudioPlayerException` telling you to add it. Only **one** detached player handle
-  may exist at a time, and reconnecting must use the same `LightAudioUsage` as the live
-  session. A detached session that is **paused with no tool holding the handle** is torn
+  may exist at a time, and reconnecting must use the same `LightPlayerSpec` (usage *and*
+  cache, since 0.2.0) as the live session. A detached session that is **paused with no tool holding the handle** is torn
   down after an idle timeout — raised from 60s to **15 minutes** in SDK 0.1.1
   (`IDLE_STOP_MS`), so a user can wander off and still resume. Active playback is never
   subject to it. Source: `sdk/client/.../audio/LightAudioService.kt`,
@@ -142,6 +168,11 @@ Use the `lightContext` wrapper instead of a raw Context.
   (serial number + decoded NDEF `records`, with `.text` / `.uri` shortcuts). Config
   covers `technologies` (NfcA/B/F/V), `skipNdefCheck`, `platformSounds`,
   `presenceCheckDelayMs`.
+- **Smart cards / ISO-DEP** (new, SDK 0.2.0): `reader.withIsoDep { card -> card.transceive(apdu) }`
+  holds reader mode open while your block runs and gives you a `LightIsoDep`
+  (`transceive(ByteArray)`, `maxTransceiveLength`, `timeoutMs`) for raw APDU exchange —
+  e.g. transit/EMV/ID cards. Non-smart-card tags and a card pulled away surface as
+  `LightNfcReadException`. Source: `sdk/client/.../nfc/LightIsoDep.kt`. Still read-side only.
 - Requires `android.permission.NFC` in `lighttool.toml` permissions.
 - Ready-made UI: `LightNfcTapReader(state, onBack, ...)` in `sdk/ui`, driven by a
   `LightNfcTapState` — it already renders the disabled/no-permission/unsupported copy.
@@ -196,11 +227,20 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Optional hook: `override suspend fun onToolManagerDataUpdate()` on the same entry point
   runs (in a WorkManager worker, ~10 min budget) whenever the user changes your files.
   Source: `sdk/client/.../EntryPoint.kt`, `LightToolManagerNotifyJob.kt`.
+- **Jobs** (SDK 0.2.0): the Tool Manager can start a tool's `@LightJob` by its key and poll
+  its status (`sdk/client/.../LightToolManagerJobBridge.kt`); the job's
+  `LightJobResult.Success(message, outputFilePath)` / `Error(reason)` are what it shows.
+  Worked reference: `examples/tool-manager-demo/`.
 - Worked reference: `examples/tool-manager-demo/`.
 
 ### Haptics
-- Two pieces: `LightHapticFeedback` (sdk/ui) does the vibration — `click(context)` is a
-  45ms one-shot tuned for the LP3's slow motor, or `vibrateForDuration(context, dur)`;
+- Two pieces: `LightVibrator` does the vibration — get it from the screen as
+  `sealedActivity.vibrator` (SDK 0.2.0; it **replaced the deleted `LightHapticFeedback`**).
+  `click()` is a 45ms one-shot tuned for the LP3's slow motor; `vibrate(duration)`,
+  `vibrate(duration, VibrationAmplitude(0..255))`, and
+  `vibrate(LightVibrationWaveform(durations, amplitudes), LightVibrationUsage.Touch|Alarm)`
+  for patterns (`Alarm` vibrates with the screen off); `cancel()`. On motors without
+  amplitude control it pulse-width-approximates strength. Source: `sdk/ui/.../LightVibrator.kt`.
   `LightHapticsManager` (sdk/client) exposes the user's **global** haptics preference
   (fetched from the LightOS server) via `rememberHapticsEnabled(): StateFlow<Boolean>`.
 - Mostly automatic: `LightClickable` vibrates on tap already, gated by
@@ -221,6 +261,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   `<pkg>.lightfiles` to `<pkg>.lightfileprovider`, and `LightFileProvider` itself moved out
   of the SDK into the `com.thelightphone.toolmanager` library.
 - Background work: `androidx.work` wrapped as `LightWork` + `@LightJob`.
+  **Changed in SDK 0.2.0:** `LightJobResult.Success(outputData, outputFilePath, message)` —
+  the last two have no default, so pass `null` — and `LightJobResult.Error(reason, outputData)`
+  now requires a `reason` string. Compile error if you used the old constructors.
 
 ### Text input & the LP3 keyboard
 - Text entry uses the SDK `LightTextInputEditor`. Each editor **must** be its own
@@ -229,6 +272,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   unresponsive. This bites hard; give every editor a unique title.
 - `LightTextInputEditor` gained `leftBottomBarItem` / `rightBottomBarItem` (SDK 0.1.2) if
   you need controls either side of SUBMIT. Pass neither and the bar is unchanged.
+- SDK 0.2.0 UI additions: `LightText(strikethrough = true)` (combines with `underline`), and
+  `LightTextField(labelModifier = …, underlineStyleOverrides = LightTextFieldUnderlineStyle(
+  widthFraction, thickness, color))` — any `null` falls back to the SDK default.
 - **The dictation (voice) key is now hidden by default** (SDK 0.1.2) — the LP3 keyboard
   doesn't support it as of v0.0.19. `defaultKeyboardOptions()` sets `displayVoice = false`,
   and `rememberKeyboardOptions(allowDictationKey = true)` is the opt-in. Don't offer
@@ -252,8 +298,21 @@ Use the `lightContext` wrapper instead of a raw Context.
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
   a `:tool:check` failure can now come from the plugin's unit tests, not your code.
-- Sideload to the emulator: `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
-- **Installing on real LP3 hardware: half-landed as of SDK 0.1.2 — don't count on it yet.**
+- Sideload to the emulator: build with `-DlightSdk.allowAltServerPackage=true` and the
+  emulator `serverPackage` (see "Where the tool code goes"), then
+  `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
+- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README): the
+  repo must be public on GitHub and follow `TOOL_GUIDELINES.md` (open source, no ads, no
+  tracking/analytics, no infinite feeds, Light design). On https://dashboard.thelightphone.com
+  enable Settings → Account → Developer Account, then Manage Custom Tools → Submit New Tool,
+  then "submit build" with a git ref. Light's builder (`builder/README.md`) compiles it behind a
+  per-job Maven proxy, unsigned, with `serverPackage = "com.lightos"` enforced (it never
+  passes the emulator opt-in) and `-DlightSdk.abiFilters=arm64-v8a`, then signs it per tool. Each build needs a
+  higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
+  design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
+  Light-side infrastructure — nothing for a tool to call.
+- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.0 — don't count on it yet.**
+  (The supported route to a phone is now submitting via the dashboard, above.)
   The old blocker (no adb/USB path to the device) is still true, but the SDK now ships the
   device-side machinery for a different route: the **Tool Manager**, a local-WiFi web UI on
   the phone that accepts an APK upload and installs it. Full instructions:
@@ -322,6 +381,20 @@ Use the `lightContext` wrapper instead of a raw Context.
     treats this repo as a fork and tries to open the PR against `lightphone/light-sdk`
     ("No commits between lightphone:main and …"). Always pass the repo and branch
     explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`.
+  - **`serverPackage` must be `com.lightos`** (SDK 0.2.0). The sync rewrites the template's
+    `tool/lighttool.toml` to `com.lightos`, so an emulator build that used to "just work"
+    now either fails (if you kept the emulator package) or silently can't reach the
+    emulator's LightOS (if you took `com.lightos`). Fix: emulator package +
+    `-DlightSdk.allowAltServerPackage=true`.
+  - **Dynamic dependency versions are banned** (SDK 0.2.0): `+`, ranges, `latest.*`,
+    `-SNAPSHOT` fail `check`. Pin exact versions.
+  - **Audio API break** (SDK 0.2.0): `newPlayer(usage, playback)` → `newPlayer(LightPlayerSpec(...))`;
+    `skipForward()`/`skipBack()` removed. **Jobs:** `LightJobResult.Success`/`Error` gained
+    required params. **Haptics:** `LightHapticFeedback` deleted → `sealedActivity.vibrator`.
+    All compile errors, so `check` catches them.
+  - **Template README conflicts every time upstream edits its README.** Keep ours
+    (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
+    conflicts when both sides append at the end — keep both blocks.
   - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
     LightOS emulator — a green `check` proves it builds, not that it runs.
 
