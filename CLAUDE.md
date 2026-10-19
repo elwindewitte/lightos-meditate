@@ -107,10 +107,20 @@ Use the `lightContext` wrapper instead of a raw Context.
 - The tool cannot own the camera directly: the guardrail blocks `LocalContext`, and
   CameraX / ML Kit are `implementation`-only in `sdk/ui` (not on the tool's classpath).
   The camera lives in the SDK; the tool owns the *screen*.
-- The SDK ships `LightQrCodeScanner` (QR only), which handles the permission flow.
-  Source: `sdk/ui/.../LightQrCodeScanner.kt`. If a tool needs more symbologies or other
-  camera surfaces, that has to be added in the SDK (`sdk/ui` + `sdk/client`), not the
-  tool — re-verify what the SDK exposes after each `/sync-sdk`.
+- Call the client wrapper `LightQrCodeScanner(onScanned, onBack, title, formats,
+  onScannedBarcode)` (`sdk/client/.../LightClientUiUtils.kt`); it handles the camera
+  permission flow. It defaults to QR-only and `onScanned(String)`. Since Oct 2026 (still
+  SDK 0.2.0) it can also decode other symbologies: pass
+  `formats = LightBarcodeFormats.COMMON` (or a list of constants such as `AZTEC`, `PDF417`,
+  `CODE_128`, `EAN_13`), and pass `onScannedBarcode` to get a `LightScannedBarcode`
+  (`value`, `format`, and `rawBytes` for binary payloads such as Aztec tickets). When
+  `onScannedBarcode` is set, it receives *every* scan and `onScanned` is skipped. When it
+  isn't, non-QR scans are silently dropped. Compare `format` against `LightBarcodeFormats.*`.
+- The underlying UI composable was renamed `LightQrCodeScanner` → **`LightCodeScanner`**
+  (`sdk/ui/.../LightCodeScanner.kt`, which also defines `LightBarcodeFormats` and
+  `LightScannedBarcode`); its `title` and `formats` are now required. Tools should use the
+  client wrapper, not this. Other camera surfaces (photo capture etc.) would still have to
+  be added in the SDK (`sdk/ui` + `sdk/client`), not the tool. Re-verify after each `/sync-sdk`.
 
 ### Audio (playback, recording, capture, synthesis)
 - The tool never touches a raw Android audio API. The entry point is the `LightAudio`
@@ -392,6 +402,12 @@ Use the `lightContext` wrapper instead of a raw Context.
     `skipForward()`/`skipBack()` removed. **Jobs:** `LightJobResult.Success`/`Error` gained
     required params. **Haptics:** `LightHapticFeedback` deleted → `sealedActivity.vibrator`.
     All compile errors, so `check` catches them.
+  - **Scanner rename** (Oct 2026): `sdk/ui`'s `LightQrCodeScanner` became `LightCodeScanner`.
+    The client-side `LightQrCodeScanner(...)` wrapper kept its name and old signature, so
+    tools calling the wrapper are unaffected. Only a direct import of
+    `com.thelightphone.sdk.ui.LightQrCodeScanner` breaks (a compile error). If you set
+    `formats` to non-QR codes, also pass `onScannedBarcode`. Otherwise those scans are
+    dropped without any error.
   - **Template README conflicts every time upstream edits its README.** Keep ours
     (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
     conflicts when both sides append at the end — keep both blocks.
