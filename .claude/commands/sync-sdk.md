@@ -29,8 +29,12 @@ Follow these steps in order and do not skip the safety checks.
    - If I'm already on a feature branch I'm working on, we can sync on it; the
      SDK changes will ride along with that branch's PR into `main`.
    - If I'm on `main`, do NOT merge here. Create a dedicated sync branch first
-     with `git switch -c sync-sdk` (if that name already exists, add a short
-     date suffix), and tell me you've done so and why.
+     named with today's date, `git switch -c sync-sdk-YYYY-MM-DD` (e.g.
+     `sync-sdk-2026-10-19`; if that name already exists, add `-2`, `-3`, …),
+     and tell me you've done so and why. Always use a fresh, dated branch for
+     every sync — never reuse an old sync branch, even if it's still around:
+     once its PR is merged it carries stale history, and a dated branch per sync
+     gives one clear PR per sync in the history.
    - Either way, state the branch we'll sync on before going further.
 
 3. **Make sure the `upstream` remote exists, then download it.** Run
@@ -95,13 +99,19 @@ Follow these steps in order and do not skip the safety checks.
    - If a PR for this branch already exists, it's now updated — point me to it.
      Otherwise open one into main (or fold the sync into the feature branch's
      existing PR). **Always name my repo and branch explicitly:**
-     `gh pr create --repo <me>/<my-repo> --base main --head <branch> --title "Sync Light SDK"`.
+     `gh pr create --repo <me>/<my-repo> --base main --head <branch> --title "Sync Light SDK (YYYY-MM-DD)"`
+     (today's date — every sync PR title carries the date, even when the branch
+     name doesn't, e.g. a Conductor workspace branch or a feature branch).
      Left to itself, `gh` sees the `upstream` remote, decides this is a fork of the
      SDK, and tries to open the PR against `lightphone/light-sdk` — which fails with
      "No commits between lightphone:main and …". That error is the wrong-repo guess,
      not a problem with my branch.
    - Put the technical summary from step 4 in the PR body, so the PR explains itself
-     later.
+     later. Include the exact commit the sync reached — "Merges `upstream/main` up to
+     `<short sha>`" (`git rev-parse --short upstream/main`) — so "what version is on
+     `main`?" always has a precise answer.
+   - If the PR already exists but its title lacks the date, add it with
+     `gh pr edit <number> --repo <me>/<my-repo> --title "..."`.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
