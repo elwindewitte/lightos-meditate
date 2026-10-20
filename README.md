@@ -16,7 +16,7 @@ the **LightOS emulator** — sideloading onto real LP3 hardware is not available
    (id, label, permissions).
 2. Read CLAUDE.md for the SDK's design ethos, the dependency allow-list, navigation,
    storage, and the emulator dev loop.
-3. Run `/sync-upstream` regularly to pull the latest SDK changes — it's early and
+3. Run `/sync-sdk` regularly to pull the latest SDK changes — it's early and
    moving fast.
 
 ## Status
