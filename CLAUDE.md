@@ -298,11 +298,12 @@ Use the `lightContext` wrapper instead of a raw Context.
   Fix by pointing `JAVA_HOME` at a real 17, e.g.
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
   (`brew install openjdk@17` if missing). Neither error means the sync or the code is broken.
-- Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
-  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`). Note the LP3 keyboard now
-  resolves from **JitPack** (`com.github.lightphone:light-keyboard`, a public repo added
-  in `settings.gradle.kts`), so it no longer needs the token — but other SDK artifacts
-  still do.
+- Credentials: **none needed to build** (verified SDK 0.2.0). The SDK modules build from
+  source in this repo, and the LP3 keyboard resolves from public **JitPack**
+  (`com.github.lightphone:light-keyboard`, in `settings.gradle.kts`). `:tool:check`
+  passes with no `GITHUB_TOKEN` and `--refresh-dependencies`. `gpr.user`/`gpr.key`
+  (or `GITHUB_ACTOR`/`GITHUB_TOKEN`) are only read by the root `build.gradle.kts`
+  *publishing* config, which a tool never uses.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
@@ -411,27 +412,29 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Template README conflicts every time upstream edits its README.** Keep ours
     (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
     conflicts when both sides append at the end — keep both blocks.
+  - **A squashed sync makes every SDK file "yours".** If a PR that pulled in SDK code was
+    squash-merged, git loses the link to upstream history, so the next sync reports
+    conflicts in SDK files you never touched. Worse, some files *auto-merge* with the
+    same change applied twice (e.g. duplicate declarations in `LightServiceMethod.kt`,
+    which only shows up as a compile error). Fix: if your `sdk/` is an unmodified older
+    upstream copy, take the incoming side, then `git diff HEAD template/main -- . ':!tool'
+    ':!README.md' ':!CLAUDE.md'` must be empty. Merge sync PRs with a merge commit,
+    never squash, so this doesn't recur.
+  - **Emulator `serverPackage` needs the flag in CI too.** Keeping
+    `serverPackage = "com.thelightphone.sdk.emulator"` means `.github/workflows/pr-check.yml`
+    must pass `-DlightSdk.allowAltServerPackage=true`, otherwise the PR check fails.
   - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
     LightOS emulator — a green `check` proves it builds, not that it runs.
 
-## CI / GitHub Actions secrets (one-time setup per repo)
+## CI / GitHub Actions
 - The repo ships a CI workflow (`.github/workflows/pr-check.yml`) that runs
-  `./gradlew check` on every PR into `main`. It downloads SDK/keyboard libraries from
-  GitHub Packages, which requires auth — supplied via two repo **secrets**:
-  `GH_CI_USER` (a GitHub username) and `GH_CI_TOKEN` (a token with `read:packages`).
-- **Secrets are NOT part of git.** They live in GitHub's per-repo settings and never
-  travel through fork / "Use this template" / clone / sync. So every new repo made from
-  this template starts *without* them, and its "Gradle check" fails with
-  **401 Unauthorized** until they're set. This is a setup gap, not a code bug.
-- Set them once (values don't print back after saving):
-  `gh secret set GH_CI_USER --repo <owner>/<repo> --body <username>` and
-  `gh auth token | gh secret set GH_CI_TOKEN --repo <owner>/<repo>` (or paste a
-  dedicated classic PAT scoped to only `read:packages` — the durable, minimal option).
-- Fixing many tool repos at once: if they live under one GitHub **org**, set a single
-  **organization secret** instead of per-repo secrets and every repo inherits it.
-- Security note: the workflow triggers on `pull_request_target`, which exposes secrets
-  to PR builds. Fine for solo/personal use; prefer a narrowly-scoped `read:packages`
-  token, and tighten this if you ever accept outside contributions.
+  `./gradlew check` on every PR into `main` (trigger: `pull_request`).
+- **No secrets needed** (since SDK 0.2.0): the SDK builds from source and the keyboard
+  comes from public JitPack, so the workflow no longer reads `GH_CI_USER` /
+  `GH_CI_TOKEN`. Old secrets with those names are harmless and can be deleted. A
+  **401 Unauthorized** in CI now points at a real dependency problem, not missing setup.
+  (The sync commands in `.claude/commands/` still describe the old secrets; that note
+  is out of date.)
 
 ## Starting a new tool from this template
 1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut

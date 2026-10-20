@@ -2,7 +2,7 @@
 id = "com.thelightphone.meditate"
 label = "Meditate"
 versionCode = 1
-versionName = "1.0"
+versionName = "1.0.0"
 # No permissions needed: audio is synthesized in-process (no INTERNET, no mic).
 permissions = []
 capabilities = []
