@@ -1,18 +1,23 @@
-# CLAUDE.md — LightOS Tool (template)
+# CLAUDE.md — Meditate
 
-## What this is
-This repo is a **starter template** for building a Light Phone III tool on the Light
-SDK (a fork of `lightphone/light-sdk`). Clone it (or click **Use this template**) and
-build your tool inside the `tool/` module. The notes below are the durable, tool-agnostic
-facts about the SDK; the design ethos and technical rules apply to any Light tool.
+## What this tool is (and is not)
+Meditate gives you a timed, distraction-free sit. Choose Focus for silent meditation
+marked by bells, or Breathe for guided box breathing with a ring that expands and
+contracts with your breath.
 
-**When you start a real tool, replace this section** with a short statement of what the
-tool is *and is not* — its one job, what's in scope for v1, and what's explicitly out.
-Keep that scope honest and ask before adding features beyond it.
+In scope (v1): two modes (Focus, Breathe); a session length from preset options;
+interval bells in Focus; breath pace and optional breath cues in Breathe; recorded
+start/interval/end bells with matching vibration (following the user's LightOS haptics
+setting); a ring showing the breath or the time left; bells that stay on time with the
+screen off; settings remembered between sessions.
 
-Placeholder tool code lives in `tool/src/main/kotlin/com/thelightphone/sample/`
-(`HomeScreen`, `DetailScreen`, `ToolEntryPoint`). Rename that package to your own and
-edit `tool/lighttool.toml` (id, label, permissions) before you ship.
+Out of scope (v1): session history, streaks or stats; reminders or notifications;
+guided talks or music; accounts, sync or any network use; extra permissions.
+If unsure whether something is in scope, ask — do not add features.
+
+Code lives in `tool/src/main/kotlin/com/thelightphone/meditate/` (the Kotlin package
+name is independent of the tool id, `io.github.elwindewitte.meditate`). Sounds are
+bundled under `tool/src/main/assets/sounds/`.
 
 ## Design constraints (the Light ethos — non-negotiable for any Light tool)
 - The display renders black & white. Design for high contrast; never rely on color.
@@ -312,9 +317,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
   a `:tool:check` failure can now come from the plugin's unit tests, not your code.
-- Sideload to the emulator: build with `-DlightSdk.allowAltServerPackage=true` and the
-  emulator `serverPackage` (see "Where the tool code goes"), then
-  `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
+- **`serverPackage` stays `com.lightos` in git.** CI and Light's tool-library build server
+  use it as-is. To sideload to the LightOS emulator, run `./scripts/install-emulator.sh`:
+  it swaps in `com.thelightphone.sdk.emulator`, runs `:tool:installDebug` with
+  `-DlightSdk.allowAltServerPackage=true`, and always restores the toml.
 - **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README): the
   repo must be public on GitHub and follow `TOOL_GUIDELINES.md` (open source, no ads, no
   tracking/analytics, no infinite feeds, Light design). On https://dashboard.thelightphone.com

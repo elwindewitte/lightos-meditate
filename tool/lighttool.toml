@@ -1,12 +1,12 @@
 [tool]
-id = "com.thelightphone.meditate"
+id = "io.github.elwindewitte.meditate"
 label = "Meditate"
 versionCode = 1
 versionName = "1.0.0"
 # No permissions needed: sounds are bundled assets played by the SDK player.
 permissions = []
 capabilities = []
-# Targets the LightOS emulator; the SDK guardrail requires building with
-# -DlightSdk.allowAltServerPackage=true for a non-LightOS server package.
-# change to "com.lightos" if you run this on an LP3!
-serverPackage = "com.thelightphone.sdk.emulator"
+# Must stay "com.lightos": CI and Light's tool-library build server use it as-is.
+# For the LightOS emulator, run scripts/install-emulator.sh, which swaps in
+# "com.thelightphone.sdk.emulator" for that build only.
+serverPackage = "com.lightos"
