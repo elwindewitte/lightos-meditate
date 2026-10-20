@@ -23,8 +23,8 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
-relative to the repo root. Re-verify after each `/sync-upstream` — the SDK is early
-and changing fast.
+relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
+and changing fast. **Current SDK version: 0.2.0** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -32,6 +32,14 @@ and changing fast.
   NOT in `build.gradle.kts`. You cannot set `applicationId`/`versionCode`/
   `versionName`/`namespace` in the build script — the plugin generates the
   AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
+- `versionName` must be `major.minor.patch` semver (e.g. `0.0.1`) — the plugin now
+  rejects anything else (`LightToolMetadata.validateVersionName`). `"1.0"` fails; use `"1.0.0"`.
+- `serverPackage` (in `lighttool.toml`) **must be `com.lightos`** since SDK 0.2.0 — any
+  other value fails the build (`LightToolMetadata.validateServerPackage`) unless you pass
+  `-DlightSdk.allowAltServerPackage=true`. For the LightOS emulator, set
+  `serverPackage = "com.thelightphone.sdk.emulator"` *and* build with that flag, e.g.
+  `./gradlew :tool:installDebug -DlightSdk.allowAltServerPackage=true`
+  (`docs/system_app/README.md` §9). Set it back to `com.lightos` before submitting.
 - The SDK library you build against is `sdk/client`; shared UI is in `sdk/ui`.
 
 ### Navigation
@@ -46,12 +54,25 @@ and changing fast.
 
 ### What you're allowed to use (guardrail is a Gradle plugin)
 The `com.thelightphone.light-sdk` plugin (`plugin/.../LightSdkPlugin.kt`) fails the
-build if you pull in anything off the allow-list. Allowed deps include: Compose,
+build if you pull in anything off the allow-list. Since SDK 0.2.0 it also rejects
+**non-exact versions** — `1.+`, ranges like `[1,2)`, `latest.*`, and `-SNAPSHOT` all fail
+(`LightSdkPlugin.findVersionViolation`); pin exact versions. Allowed deps include: Compose,
 `activity-compose`, coroutines, `androidx.lifecycle`, `androidx.datastore`,
 `androidx.room`, `androidx.work`, `androidx.startup`, okhttp, ktor,
-kotlinx-serialization, kotlinx-io, `androidx.core:core-splashscreen`,
-`org.unifiedpush.android:connector`, `com.thelightphone.lp3keyboard`. The exact
-allow-list is source of truth in `plugin/.../LightToolMetadata.kt` — re-check it.
+kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
+`org.bouncycastle:bcprov-jdk18on` (crypto provider), `com.google.zxing:core`
+(barcode encode/decode), `org.sol4k:sol4k` (+ `tweetnacl`, `utilities` — Solana),
+`androidx.core:core-splashscreen`,
+`org.unifiedpush.android:connector`, `com.thelightphone.toolmanager` (added SDK 0.1.2 —
+the Tool Manager client/server libs, see below), `androidx.media3`,
+`de.connect2x.trixnity:trixnity-client*` (Matrix chat SDK; added 0.2.0), and the LP3 keyboard
+(`com.thelightphone.lp3keyboard` / `com.github.lightphone:light-keyboard`, now v0.0.19).
+The exact
+allow-list is source of truth in
+`plugin/src/main/resources/com/thelightphone/plugin/allowed-dependencies.txt` (moved out of
+`LightSdkPlugin.kt` in SDK 0.2.0; loaded into `ALLOWED_DEPENDENCIES`) — re-check it; it
+grows most syncs. Matching is stricter too: an entry without `:` matches that group and its
+subgroups only (`androidx.room` no longer matches `androidx.roomx`).
 Blocked: raw Android APIs — `android.content.Context`/`Intent`/`BroadcastReceiver`,
 `LocalContext.current`, `startActivity`, `getSystemService`, reflection.
 Use the `lightContext` wrapper instead of a raw Context.
@@ -67,52 +88,353 @@ Use the `lightContext` wrapper instead of a raw Context.
   notifications, etc. — check the source for the current set).
 - Runtime request: `rememberPermissionRequestLauncher(Manifest.permission.X)`
   then `.launch()`; check with `checkPermission(...)`.
+- **`capabilities = [...]`** (new, Aug 2026) is a *separate* `lighttool.toml` list for
+  opt-in SDK features that need manifest plumbing beyond a plain permission. Allow-list:
+  `LightToolPolicy.ALLOWED_CAPABILITIES` in `plugin/.../LightToolMetadata.kt` — currently
+  `"detached-audio"`, `"tool-manager-provider"` (added SDK 0.1.2), and (added SDK 0.2.0)
+  `"audio-dash"` (puts `media3-exoplayer-dash` on your classpath, at the SDK's media3
+  version, for DASH streams) and `"cleartext-http"` (sets `usesCleartextTraffic="true"`
+  so the tool can reach plain-`http://` servers, e.g. a NAS at `192.168.x`). Docs:
+  `docs/tool_metadata/README.md`. A capability generates
+  its own permissions, so hand-writing one of those permissions is now a **build error**
+  telling you to declare the capability instead. Don't list both.
+- **Some permissions imply another one** (new, SDK 0.1.2): declaring
+  `ACCESS_FINE_LOCATION` makes the plugin also emit `ACCESS_COARSE_LOCATION` into the
+  generated manifest, because Android lint flags fine-without-coarse. You only list fine.
+  Source: `LightToolPolicy.PERMISSION_IMPLIED_PERMISSIONS`.
 
 ### Camera / scanning
 - The tool cannot own the camera directly: the guardrail blocks `LocalContext`, and
   CameraX / ML Kit are `implementation`-only in `sdk/ui` (not on the tool's classpath).
   The camera lives in the SDK; the tool owns the *screen*.
-- The SDK ships `LightQrCodeScanner` (QR only), which handles the permission flow.
-  Source: `sdk/ui/.../LightQrCodeScanner.kt`. If a tool needs more symbologies or other
-  camera surfaces, that has to be added in the SDK (`sdk/ui` + `sdk/client`), not the
-  tool — re-verify what the SDK exposes after each `/sync-upstream`.
+- Call the client wrapper `LightQrCodeScanner(onScanned, onBack, title, formats,
+  onScannedBarcode)` (`sdk/client/.../LightClientUiUtils.kt`); it handles the camera
+  permission flow. It defaults to QR-only and `onScanned(String)`. Since Oct 2026 (still
+  SDK 0.2.0) it can also decode other symbologies: pass
+  `formats = LightBarcodeFormats.COMMON` (or a list of constants such as `AZTEC`, `PDF417`,
+  `CODE_128`, `EAN_13`), and pass `onScannedBarcode` to get a `LightScannedBarcode`
+  (`value`, `format`, and `rawBytes` for binary payloads such as Aztec tickets). When
+  `onScannedBarcode` is set, it receives *every* scan and `onScanned` is skipped. When it
+  isn't, non-QR scans are silently dropped. Compare `format` against `LightBarcodeFormats.*`.
+- The underlying UI composable was renamed `LightQrCodeScanner` → **`LightCodeScanner`**
+  (`sdk/ui/.../LightCodeScanner.kt`, which also defines `LightBarcodeFormats` and
+  `LightScannedBarcode`); its `title` and `formats` are now required. Tools should use the
+  client wrapper, not this. Other camera surfaces (photo capture etc.) would still have to
+  be added in the SDK (`sdk/ui` + `sdk/client`), not the tool. Re-verify after each `/sync-sdk`.
+
+### Audio (playback, recording, capture, synthesis)
+- The tool never touches a raw Android audio API. The entry point is the `LightAudio`
+  factory, built from the screen's `sealedActivity`:
+  `val audio = DefaultLightAudio(sealedActivity)`. Source:
+  `sdk/client/.../audio/LightAudio.kt`. It exposes four builders, one per job:
+  - `newPlayer(LightPlayerSpec(usage, playback, cache))` → `LightAudioPlayer`: file/asset/URL
+    playback (ExoPlayer under the hood). **Changed in SDK 0.2.0** — it used to be
+    `newPlayer(usage, playback)`. Feed it a queue of `LightAudioItem`
+    (`LightAudioSource.FileSource` / `AssetSource` / `UrlSource` + `LightMediaMetadata`,
+    plus an optional stable `id` — defaults to the URL; set it for rotating signed URLs so
+    the cache still hits). Reactive `StateFlow`s: `positionMs`, `durationMs`, `isPlaying`,
+    `currentMediaItemIndex`, `queue` (`List<LightQueueItem>`), `availability`
+    (`LightAudioPlayerAvailability`, now incl. `Refused`). Controls: `play/pause/stop/seekTo`,
+    `seekToDefaultPosition(index)`, `skipToNext/Previous`; queue editing
+    `addMediaItem` / `removeMediaItem` / `moveMediaItem` / `replaceMediaItem` (0.2.0).
+    **`skipForward`/`skipBack` (15s) were removed in 0.2.0** — do it yourself with
+    `seekTo(positionMs ± 15_000)` clamped to `durationMs`. Props `speed`, `skipSilence`,
+    `pauseAtEndOfMediaItems`. Manages audio focus automatically (ducks on transient loss,
+    pauses/resumes). Call `release()` when done.
+  - `LightMediaCache(name, sizeBytes)` in the spec gives streamed audio an on-disk LRU
+    cache keyed by `LightAudioItem.id` (`sdk/client/.../audio/LightMediaCache.kt`). Reusing
+    a cache name with a different size in one process throws `IllegalArgumentException`.
+  - `newRecorder(cfg)` → `LightAudioRecorder`: mic → encoded file. `RecorderConfig`.
+  - `newCapture(cfg)` → `LightAudioCapture`: raw PCM mic stream as a `Flow` of buffers,
+    for real-time processing/visualization. `CaptureConfig` can request `MicSource.Unprocessed`.
+  - `newVoice(usage, sampleRate)` → `LightAudioVoice`: low-level monophonic PCM sink for
+    synthesis/tones; use several voices for overlapping sounds.
+- `LightAudioUsage` (`Music` / `Speech` / `Alarm` / `VoiceCall`) sets the Android audio
+  attributes — pick the one matching the sound so the OS uses the right volume stream and
+  focus policy.
+- Recording/capture require the `RECORD_AUDIO` permission in `lighttool.toml`. LightOS
+  drives the grant; the SDK throws a typed `LightAudio*Exception` if it's denied.
+- Foreground audio is supported (playback survives when the tool isn't front-most).
+- **Detached playback** (new, Aug 2026): pass `LightAudioPlayback.Detached` to
+  `newPlayer(...)` and playback keeps running in a foreground service after the tool's
+  activity is destroyed; a later screen reconnects to the same session. Requires
+  `capabilities = ["detached-audio"]` in `lighttool.toml` — without it the SDK throws
+  `LightAudioPlayerException` telling you to add it. Only **one** detached player handle
+  may exist at a time, and reconnecting must use the same `LightPlayerSpec` (usage *and*
+  cache, since 0.2.0) as the live session. A detached session that is **paused with no tool holding the handle** is torn
+  down after an idle timeout — raised from 60s to **15 minutes** in SDK 0.1.1
+  (`IDLE_STOP_MS`), so a user can wander off and still resume. Active playback is never
+  subject to it. Source: `sdk/client/.../audio/LightAudioService.kt`,
+  `DetachedSessionState.kt`; rationale in `docs/design_decisions/detached_audio.md`.
+- Full worked reference: `examples/audio-demo/`.
+
+### NFC (new, Aug 2026)
+- Entry point mirrors audio: `val nfc = DefaultLightNfc(sealedActivity)`. Source:
+  `sdk/client/.../nfc/LightNfc.kt`. Read-only — this is a **reader**, no card emulation.
+- `nfc.availability` → `LightNfcAvailability` (`Unsupported` / `PermissionMissing` /
+  `Disabled` / `Ready`). Note it can be genuinely unknown early; don't render
+  "unsupported" before the adapter has reported in.
+- `nfc.newReader(LightNfcReaderConfig(...))` → `LightNfcReader`, emitting `LightNfcTap`
+  (serial number + decoded NDEF `records`, with `.text` / `.uri` shortcuts). Config
+  covers `technologies` (NfcA/B/F/V), `skipNdefCheck`, `platformSounds`,
+  `presenceCheckDelayMs`.
+- **Smart cards / ISO-DEP** (new, SDK 0.2.0): `reader.withIsoDep { card -> card.transceive(apdu) }`
+  holds reader mode open while your block runs and gives you a `LightIsoDep`
+  (`transceive(ByteArray)`, `maxTransceiveLength`, `timeoutMs`) for raw APDU exchange —
+  e.g. transit/EMV/ID cards. Non-smart-card tags and a card pulled away surface as
+  `LightNfcReadException`. Source: `sdk/client/.../nfc/LightIsoDep.kt`. Still read-side only.
+- Requires `android.permission.NFC` in `lighttool.toml` permissions.
+- Ready-made UI: `LightNfcTapReader(state, onBack, ...)` in `sdk/ui`, driven by a
+  `LightNfcTapState` — it already renders the disabled/no-permission/unsupported copy.
+
+### Connectivity (new, Sep 2026 — SDK 0.1.1)
+- `lightContext.connectivity` → `LightConnectivity` (`sdk/client/.../LightConnectivity.kt`).
+  Read-only network state; no raw `ConnectivityManager` in the tool.
+- `currentStatus: NetworkStatus` for a one-shot read; `observeNetworkStatus(): Flow<NetworkStatus>`
+  for live updates (already `distinctUntilChanged().conflate()`, and it unregisters its
+  callback when the flow is cancelled — just collect it from a scope).
+- `NetworkStatus(isConnected, isWifi, isMetered)`. `isMetered` is true unless the network
+  reports `NET_CAPABILITY_NOT_METERED` — i.e. treat "unknown" as metered, so it's the right
+  signal for "should I hold off on a big download?".
+- Both members are annotated `@RequiresPermission(ACCESS_NETWORK_STATE)`. That permission is
+  not currently in `LightToolPolicy`'s allow-list for `lighttool.toml` — the SDK library
+  declares it, so a tool doesn't hand-declare it. Verify on the emulator before relying on it.
+
+### Dialer (partial, Sep 2026 — SDK 0.1.1)
+- `LightServiceMethod.OpenDialer(phoneNumber)` exists in `sdk/shared`, handled in
+  `LightSdkService` and dispatched to a `LightSdkServer.onOpenDialer` hook the enclosing
+  LightOS app sets. **This is OS-side plumbing — there is no tool-facing wrapper yet.**
+  Don't design around it until the SDK exposes something on `lightContext` / the screen API.
+
+### Location (new, Sep 2026 — SDK 0.1.2)
+- There is no `lightContext.location` wrapper. Location goes through the service-method
+  channel: `callRemoteServiceMethod(LightServiceMethod.GetCurrentLocation, Unit)`.
+  Source: `sdk/shared/.../LightServiceMethod.kt`. Four methods:
+  - `GetCurrentLocation` → `Response(latitude, longitude, accuracyMeters, timestampMs)`,
+    all nullable — it reads the **cached** location LightOS last stored, so treat nulls as
+    "not known yet" rather than an error.
+  - `GetDefaultLocation` → `Response(latitude, longitude)` — the home/default location the
+    *user* set in LightOS for tools like directions/rideshare. No GPS involved.
+  - `RequestLocationUpdates` / `ReleaseLocationUpdates` — tell LightOS to start/stop
+    actually listening. Listening stays on while *any* tool has asked within ~1 minute, so
+    re-request on a timer (the demo re-requests every 30s) and release in a `finally`.
+- Declare `android.permission.ACCESS_FINE_LOCATION` in `lighttool.toml`; request it at
+  runtime with `rememberPermissionRequestLauncher`. All but `GetDefaultLocation` need it.
+- Worked reference: `examples/ui-demo/.../UiDemoLocationScreen.kt`. The emulator can spoof
+  a location (`sdk/emulator/.../EmulatorLocationHelper.kt`), so this is testable without a phone.
+
+### Tool Manager — local file transfer & sideloading (new, Sep 2026 — SDK 0.1.2)
+- The **Tool Manager** is a browser-based UI (served from the phone/emulator over local
+  WiFi) that lets a user move files to and from a tool's private storage, and lets a
+  developer install an APK. Docs: `docs/tool_manager/README.md`,
+  `docs/sideloading/README.md`. Repo: `lightphone/light-tool-manager`.
+- To expose your tool's files to it: add `capabilities = ["tool-manager-provider"]` in
+  `lighttool.toml` (the plugin then generates a `LightFileProvider` `<provider>` with the
+  discovery `meta-data`), then override `getToolManagerManifest(): ClientToolManifest?` on
+  your `@EntryPoint` object to declare the directory structure/UI the user will see
+  (`ClientLeafNode` + `FileBrowserSpec`, or `ClientBranchNode` to nest). Each spec's
+  `path` becomes a directory under your tool's `files/shared`.
+- Optional hook: `override suspend fun onToolManagerDataUpdate()` on the same entry point
+  runs (in a WorkManager worker, ~10 min budget) whenever the user changes your files.
+  Source: `sdk/client/.../EntryPoint.kt`, `LightToolManagerNotifyJob.kt`.
+- **Jobs** (SDK 0.2.0): the Tool Manager can start a tool's `@LightJob` by its key and poll
+  its status (`sdk/client/.../LightToolManagerJobBridge.kt`); the job's
+  `LightJobResult.Success(message, outputFilePath)` / `Error(reason)` are what it shows.
+  Worked reference: `examples/tool-manager-demo/`.
+- Worked reference: `examples/tool-manager-demo/`.
+
+### Haptics
+- Two pieces: `LightVibrator` does the vibration — get it from the screen as
+  `sealedActivity.vibrator` (SDK 0.2.0; it **replaced the deleted `LightHapticFeedback`**).
+  `click()` is a 45ms one-shot tuned for the LP3's slow motor; `vibrate(duration)`,
+  `vibrate(duration, VibrationAmplitude(0..255))`, and
+  `vibrate(LightVibrationWaveform(durations, amplitudes), LightVibrationUsage.Touch|Alarm)`
+  for patterns (`Alarm` vibrates with the screen off); `cancel()`. On motors without
+  amplitude control it pulse-width-approximates strength. Source: `sdk/ui/.../LightVibrator.kt`.
+  `LightHapticsManager` (sdk/client) exposes the user's **global** haptics preference
+  (fetched from the LightOS server) via `rememberHapticsEnabled(): StateFlow<Boolean>`.
+- Mostly automatic: `LightClickable` vibrates on tap already, gated by
+  `enabled && hapticsEnabled(param) && userHapticsEnabled(global)`. So SDK clickables get
+  haptics for free and honor the user's system-wide toggle — no wiring needed. Opt a
+  specific control out with `hapticsEnabled = false`. Keep it subtle; it is not a
+  re-engagement mechanic (see the design ethos above).
 
 ### Local storage (all provided via `lightContext`)
 - Key/value: `lightContext.dataStore` (`DataStore<Preferences>`, androidx.datastore).
 - Structured/relational: Room via `lightContext.buildDatabase(MyDb::class.java, "name")`
   — see `examples/authenticator/` for a working Room example.
-- Files: `lightContext.filesDir`; share-to-LightOS via `lightContext.fileShare`.
+- Files: `lightContext.filesDir`; share-to-LightOS via `lightContext.fileShare`
+  (`sdk/client/.../LightFileShare.kt`, backed by `files/shared`).
+  **Changed in SDK 0.1.2:** `fileShare.list()` now returns `List<LightFileShare.LightFile>`
+  (`name`, `lastModified: Instant`, `isFile`) instead of `List<String>` — add `.map { it.name }`
+  if you wanted names. The `getUri()` content authority also moved from
+  `<pkg>.lightfiles` to `<pkg>.lightfileprovider`, and `LightFileProvider` itself moved out
+  of the SDK into the `com.thelightphone.toolmanager` library.
 - Background work: `androidx.work` wrapped as `LightWork` + `@LightJob`.
+  **Changed in SDK 0.2.0:** `LightJobResult.Success(outputData, outputFilePath, message)` —
+  the last two have no default, so pass `null` — and `LightJobResult.Error(reason, outputData)`
+  now requires a `reason` string. Compile error if you used the old constructors.
 
 ### Text input & the LP3 keyboard
 - Text entry uses the SDK `LightTextInputEditor`. Each editor **must** be its own
   `LightScreen` (owning its own ViewModelStore) with a **distinct editor title** — the
   SDK caches the keyboard view model by title, so a shared title leaves later editors
   unresponsive. This bites hard; give every editor a unique title.
+- `LightTextInputEditor` gained `leftBottomBarItem` / `rightBottomBarItem` (SDK 0.1.2) if
+  you need controls either side of SUBMIT. Pass neither and the bar is unchanged.
+- SDK 0.2.0 UI additions: `LightText(strikethrough = true)` (combines with `underline`), and
+  `LightTextField(labelModifier = …, underlineStyleOverrides = LightTextFieldUnderlineStyle(
+  widthFraction, thickness, color))` — any `null` falls back to the SDK default.
+- **The dictation (voice) key is now hidden by default** (SDK 0.1.2) — the LP3 keyboard
+  doesn't support it as of v0.0.19. `defaultKeyboardOptions()` sets `displayVoice = false`,
+  and `rememberKeyboardOptions(allowDictationKey = true)` is the opt-in. Don't offer
+  dictation in your UI copy unless you've checked it actually works.
 
 ### Build & sideload
-- Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
-  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`).
+- **Java: the build needs JDK 17**, and a bare `./gradlew` may not find one. Two failure
+  modes seen on macOS: no `java` on PATH at all ("Unable to locate a Java Runtime"), or a
+  JDK that's too new — Android Studio's bundled JBR fails with *"Cannot find a Java
+  installation … matching {languageVersion=17}"* because the plugin's toolchain pins 17.
+  Fix by pointing `JAVA_HOME` at a real 17, e.g.
+  `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
+  (`brew install openjdk@17` if missing). Neither error means the sync or the code is broken.
+- Credentials: **none needed to build** (verified SDK 0.2.0). The SDK modules build from
+  source in this repo, and the LP3 keyboard resolves from public **JitPack**
+  (`com.github.lightphone:light-keyboard`, in `settings.gradle.kts`). `:tool:check`
+  passes with no `GITHUB_TOKEN` and `--refresh-dependencies`. `gpr.user`/`gpr.key`
+  (or `GITHUB_ACTOR`/`GITHUB_TOKEN`) are only read by the root `build.gradle.kts`
+  *publishing* config, which a tool never uses.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
-- Validate: `./gradlew check` (runs the plugin's dependency/source guardrails).
-- Sideload: `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
-  **This only works against the LightOS emulator (AVD), not a real Light Phone III.**
-- **Installing on real LP3 hardware is currently BLOCKED.** There is no sideloading
-  path to a physical LP3 today — USB debugging / adb install onto the device is not
-  available. The Light team has announced they are building an option to install tools
-  onto the phone through the **Dashboard**, but it is not shipped yet. Until it lands,
-  do the full dev loop on the LightOS emulator instead. Source (2026):
-  https://github.com/orgs/lightphone/discussions/70
-  Re-check this after each `/sync-upstream` in case Dashboard install has shipped.
+- Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
+  SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
+  build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
+  a `:tool:check` failure can now come from the plugin's unit tests, not your code.
+- Sideload to the emulator: build with `-DlightSdk.allowAltServerPackage=true` and the
+  emulator `serverPackage` (see "Where the tool code goes"), then
+  `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
+- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README): the
+  repo must be public on GitHub and follow `TOOL_GUIDELINES.md` (open source, no ads, no
+  tracking/analytics, no infinite feeds, Light design). On https://dashboard.thelightphone.com
+  enable Settings → Account → Developer Account, then Manage Custom Tools → Submit New Tool,
+  then "submit build" with a git ref. Light's builder (`builder/README.md`) compiles it behind a
+  per-job Maven proxy, unsigned, with `serverPackage = "com.lightos"` enforced (it never
+  passes the emulator opt-in) and `-DlightSdk.abiFilters=arm64-v8a`, then signs it per tool. Each build needs a
+  higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
+  design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
+  Light-side infrastructure — nothing for a tool to call.
+- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.0 — don't count on it yet.**
+  (The supported route to a phone is now submitting via the dashboard, above.)
+  The old blocker (no adb/USB path to the device) is still true, but the SDK now ships the
+  device-side machinery for a different route: the **Tool Manager**, a local-WiFi web UI on
+  the phone that accepts an APK upload and installs it. Full instructions:
+  `docs/sideloading/README.md`. The honest status:
+  - **The Light team's own note says this "has not yet been rolled out to LightOS
+    production builds" (as of Aug 25, 2026).** So the code exists in the SDK, but a
+    retail LP3 running stock LightOS probably can't do it. Keep the dev loop on the
+    emulator and treat phone install as something to re-check, not to plan around.
+  - It also needs developer mode enabled for the phone on
+    https://dashboard.thelightphone.com, and the SHA-256 fingerprint of your signing key
+    uploaded into the Tool Manager's `Developer Keys` browser. Uploading a key marks
+    anything signed with it as trusted on that device — only your own keys.
+  - Once set up, `./gradlew :tool:uploadTool -Pdevice.ip=<ip> -Pdevice.token=<hex key>`
+    assembles the debug APK, pushes it, and waits for the device to confirm the install
+    (`device.port` defaults to 54449, `device.timeoutSeconds` to 60). Requests are
+    HMAC-signed, so `device.token` must be a 64-char hex string (`openssl rand -hex 32`)
+    that you uploaded to the Tool Manager's `Authentication` browser first — not a password.
+    Against the emulator, `adb forward tcp:54449 tcp:54449` first and keep the default IP.
+  - Older note, still the fallback plan: https://github.com/orgs/lightphone/discussions/70
+  Re-check this after each `/sync-sdk` in case it has shipped to production LightOS.
 - Full-fidelity testing (permissions, service binding) runs on the LightOS emulator set
   up as a system app — see `docs/system_app/`.
 
 ## Staying current with the SDK
-- The SDK moves fast. Run `/sync-upstream` regularly to pull upstream changes onto a
-  branch, verify the build, and merge safely (it never merges straight onto `main`).
+- Two independent, self-contained sync commands keep a repo current. Each one adds its
+  own git remote if it's missing (remotes live in `.git/config` and are never cloned),
+  fetches, then does the safe branch-first merge — neither assumes the other has run:
+  - `/sync-sdk` — pulls the Light SDK from `lightphone/light-sdk` (remote:
+    `upstream`). Use it in the template *or* straight in a tool repo (sdk → tool).
+    Renamed from `/sync-upstream` (Sep 2026) — same command, clearer name. If your repo
+    still has `.claude/commands/sync-upstream.md` after a `/sync-template`, delete it so
+    only one copy remains.
+  - `/sync-template` — pulls this tool template from `elwindewitte/lightos-tool`
+    (remote: `template`). Use it in a tool repo to pick up template-level changes,
+    including newer versions of the sync skills themselves (template → tool).
+- The order is flexible: sdk → template → tool, or sdk → tool directly. Sync whichever
+  source you need, whenever; the two commands don't depend on each other.
+- A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
+  skills in the template propagates via `/sync-template`, but each repo's CI still needs
+  its own secrets set once.
 - `README.md` is intentionally yours, not upstream's; keep your build/setup notes here
   in CLAUDE.md so a sync rarely conflicts. Re-verify every "from SDK source" fact above
   after a sync, since file paths and APIs shift.
+- **Known post-sync gotchas** (things that can turn a green build red after a sync):
+  - **Icons.** The Aug-2026 SDK deleted all `ic_*_black` drawables and renamed the toggle
+    icons (`ic_toggle_on_white` → `ic_toggle_state_off_white`, and the on/off pair
+    swapped). A tool referencing a deleted/renamed drawable **by name** breaks — go
+    through the `LightIcons` API instead of raw drawable ids.
+  - **Semver `versionName`.** Enforcement landed in the same window; a non-semver
+    `versionName` (e.g. `"1.0"`) now fails `./gradlew check`. Bump it to `major.minor.patch`.
+  - **`fileShare.list()` return type changed** in SDK 0.1.2, from `List<String>` to
+    `List<LightFileShare.LightFile>`. This is a *compile* error, so `check` catches it —
+    fix with `.map { it.name }` or use the richer object. If you hardcoded the file-share
+    content URI authority anywhere, it also moved to `<pkg>.lightfileprovider`.
+  - **The dictation key vanished** in SDK 0.1.2 — `displayVoice` now defaults to false
+    because the LP3 keyboard can't do dictation. Nothing breaks, but any UI copy promising
+    voice input is now a lie. Opt back in with `rememberKeyboardOptions(allowDictationKey = true)`.
+  - **`check` now also runs the plugin's tests** (SDK 0.1.2, via the included build). A red
+    `:tool:check` is no longer proof that *your* code is wrong — read which task failed.
+  - **Silent UI-default changes.** SDK 0.1.1 changed `LightBottomBar`'s default
+    `topPadding` from 1 grid unit to `0.dp` (and `LightTextInputEditor` dropped its
+    explicit `topPadding = 0.dp` override). This compiles fine and only shows up as a
+    shifted layout — so `./gradlew check` will not catch it. After a sync, eyeball any
+    screen using SDK chrome on the emulator; pass `topPadding` explicitly to pin spacing.
+  - **`gh pr create` picking the wrong base repo.** With an `upstream` remote present, `gh`
+    treats this repo as a fork and tries to open the PR against `lightphone/light-sdk`
+    ("No commits between lightphone:main and …"). Always pass the repo and branch
+    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`.
+  - **`serverPackage` must be `com.lightos`** (SDK 0.2.0). The sync rewrites the template's
+    `tool/lighttool.toml` to `com.lightos`, so an emulator build that used to "just work"
+    now either fails (if you kept the emulator package) or silently can't reach the
+    emulator's LightOS (if you took `com.lightos`). Fix: emulator package +
+    `-DlightSdk.allowAltServerPackage=true`.
+  - **Dynamic dependency versions are banned** (SDK 0.2.0): `+`, ranges, `latest.*`,
+    `-SNAPSHOT` fail `check`. Pin exact versions.
+  - **Audio API break** (SDK 0.2.0): `newPlayer(usage, playback)` → `newPlayer(LightPlayerSpec(...))`;
+    `skipForward()`/`skipBack()` removed. **Jobs:** `LightJobResult.Success`/`Error` gained
+    required params. **Haptics:** `LightHapticFeedback` deleted → `sealedActivity.vibrator`.
+    All compile errors, so `check` catches them.
+  - **Scanner rename** (Oct 2026): `sdk/ui`'s `LightQrCodeScanner` became `LightCodeScanner`.
+    The client-side `LightQrCodeScanner(...)` wrapper kept its name and old signature, so
+    tools calling the wrapper are unaffected. Only a direct import of
+    `com.thelightphone.sdk.ui.LightQrCodeScanner` breaks (a compile error). If you set
+    `formats` to non-QR codes, also pass `onScannedBarcode`. Otherwise those scans are
+    dropped without any error.
+  - **Template README conflicts every time upstream edits its README.** Keep ours
+    (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
+    conflicts when both sides append at the end — keep both blocks.
+  - **A squashed sync makes every SDK file "yours".** If a PR that pulled in SDK code was
+    squash-merged, git loses the link to upstream history, so the next sync reports
+    conflicts in SDK files you never touched. Worse, some files *auto-merge* with the
+    same change applied twice (e.g. duplicate declarations in `LightServiceMethod.kt`,
+    which only shows up as a compile error). Fix: if your `sdk/` is an unmodified older
+    upstream copy, take the incoming side, then `git diff HEAD template/main -- . ':!tool'
+    ':!README.md' ':!CLAUDE.md'` must be empty. Merge sync PRs with a merge commit,
+    never squash, so this doesn't recur.
+  - **Emulator `serverPackage` needs the flag in CI too.** Keeping
+    `serverPackage = "com.thelightphone.sdk.emulator"` means `.github/workflows/pr-check.yml`
+    must pass `-DlightSdk.allowAltServerPackage=true`, otherwise the PR check fails.
+  - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
+    LightOS emulator — a green `check` proves it builds, not that it runs.
+
+## CI / GitHub Actions
+- The repo ships a CI workflow (`.github/workflows/pr-check.yml`) that runs
+  `./gradlew check` on every PR into `main` (trigger: `pull_request`).
+- **No secrets needed** (since SDK 0.2.0): the SDK builds from source and the keyboard
+  comes from public JitPack, so the workflow no longer reads `GH_CI_USER` /
+  `GH_CI_TOKEN`. Old secrets with those names are harmless and can be deleted. A
+  **401 Unauthorized** in CI now points at a real dependency problem, not missing setup.
+  (The sync commands in `.claude/commands/` still describe the old secrets; that note
+  is out of date.)
 
 ## Starting a new tool from this template
 1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut

@@ -2,9 +2,11 @@
 id = "com.thelightphone.meditate"
 label = "Meditate"
 versionCode = 1
-versionName = "1.0"
+versionName = "1.0.0"
 # No permissions needed: audio is synthesized in-process (no INTERNET, no mic).
 permissions = []
-# change if you run this on an LP3!
-# serverPackage = "com.lightos"
+capabilities = []
+# Targets the LightOS emulator; the SDK guardrail requires building with
+# -DlightSdk.allowAltServerPackage=true for a non-LightOS server package.
+# change to "com.lightos" if you run this on an LP3!
 serverPackage = "com.thelightphone.sdk.emulator"
