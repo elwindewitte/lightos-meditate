@@ -1,23 +1,32 @@
-# LightOS Tool
+# Meditate
 
-A starter template for building a Light Phone III tool on the Light SDK
-(a fork of https://github.com/lightphone/light-sdk).
+Meditate gives you a timed, distraction-free sit. Choose Focus for silent meditation
+marked by bells, or Breathe for guided box breathing with a ring that expands and
+contracts with your breath.
 
-Click **Use this template** (or clone) to start a new tool. Write your tool inside the
-`tool/` module; the placeholder screens live in
-`tool/src/main/kotlin/com/thelightphone/sample/`.
+A tool for the Light Phone III, built on the Light SDK
+(https://github.com/lightphone/light-sdk).
 
-Build, sideload, and SDK rules live in **CLAUDE.md**, not here. The short version:
-build with `./gradlew :tool:assembleDebug`, validate with `./gradlew check`, and run on
-the **LightOS emulator** — sideloading onto real LP3 hardware is not available yet.
+## Features
+- **Two modes.** Focus is a silent timer marked by bells. Breathe is guided box breathing:
+  in, hold, out, hold.
+- **Session length** from 3 to 60 minutes (3, 5, 10, 15, 20, 30, 45 or 60).
+- **Interval bells** in Focus mode, every 1, 2, 5 or 10 minutes, or off.
+- **Breath pace** in Breathe mode, from 2 to 6 seconds per phase.
+- **Breath cues** in Breathe mode: a sound at the start of each in and out breath. Turn
+  them off to follow the ring alone.
+- **A ring that shows the session.** In Breathe mode it expands and contracts with your
+  breath. In Focus mode it counts down the time left.
+- **Recorded start, interval and end bells**, with a matching vibration so you can feel
+  them with the screen off. The vibration follows your LightOS haptics setting.
+- **Keeps time with the screen off.** Bells still ring on time after the phone sleeps.
+- **Remembers your settings** between sessions.
+- **No permissions, no network, no accounts.** All sounds come bundled with the tool.
 
-## Getting started
-1. Rename the `com.thelightphone.sample` package and edit `tool/lighttool.toml`
-   (id, label, permissions).
-2. Read CLAUDE.md for the SDK's design ethos, the dependency allow-list, navigation,
-   storage, and the emulator dev loop.
-3. Run `/sync-sdk` regularly to pull the latest SDK changes — it's early and
-   moving fast.
+## Building
+Build and SDK notes live in [CLAUDE.md](CLAUDE.md). In short: build with
+`./gradlew :tool:assembleDebug`, validate with `./gradlew check`, and test on the
+LightOS emulator.
 
-## Status
-Template repo. Not a shippable tool on its own.
+## License
+See [LICENSE](LICENSE).

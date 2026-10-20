@@ -36,7 +36,5 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # tool/lighttool.toml targets the LightOS emulator's server package, which the
-      # SDK guardrail only accepts with this flag. Drop it once serverPackage = "com.lightos".
       - name: Run check
-        run: ./gradlew check --stacktrace -DlightSdk.allowAltServerPackage=true
+        run: ./gradlew check --stacktrace
