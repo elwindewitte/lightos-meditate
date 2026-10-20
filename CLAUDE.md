@@ -140,7 +140,10 @@ Use the `lightContext` wrapper instead of a raw Context.
     **`skipForward`/`skipBack` (15s) were removed in 0.2.0** — do it yourself with
     `seekTo(positionMs ± 15_000)` clamped to `durationMs`. Props `speed`, `skipSilence`,
     `pauseAtEndOfMediaItems`. Manages audio focus automatically (ducks on transient loss,
-    pauses/resumes). Call `release()` when done.
+    pauses/resumes). Call `release()` when done. **Every player (and `LightAudioVoice`)
+    requests audio focus, so two players in one tool pause each other instead of mixing**
+    — no volume or focus opt-out is exposed. Sequence sounds through one player, or bake
+    overlaps into a single asset. Player calls run on the caller's thread: call from Main.
   - `LightMediaCache(name, sizeBytes)` in the spec gives streamed audio an on-disk LRU
     cache keyed by `LightAudioItem.id` (`sdk/client/.../audio/LightMediaCache.kt`). Reusing
     a cache name with a different size in one process throws `IllegalArgumentException`.

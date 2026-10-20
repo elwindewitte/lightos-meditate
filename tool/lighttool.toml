@@ -3,7 +3,7 @@ id = "com.thelightphone.meditate"
 label = "Meditate"
 versionCode = 1
 versionName = "1.0.0"
-# No permissions needed: audio is synthesized in-process (no INTERNET, no mic).
+# No permissions needed: sounds are bundled assets played by the SDK player.
 permissions = []
 capabilities = []
 # Targets the LightOS emulator; the SDK guardrail requires building with

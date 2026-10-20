@@ -1,10 +1,13 @@
 package com.thelightphone.meditate
 
 import androidx.lifecycle.viewModelScope
-import com.thelightphone.meditate.audio.ToneEngine
+import com.thelightphone.meditate.audio.SessionSounds
+import com.thelightphone.meditate.audio.Sound
+import com.thelightphone.sdk.LightVibrator
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SimpleLightScreen
-import kotlinx.coroutines.Dispatchers
+import com.thelightphone.sdk.audio.LightAudio
+import com.thelightphone.sdk.refreshHapticsEnabled
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 
 /** Snapshot of an in-progress session for the running UI. */
@@ -23,15 +27,20 @@ data class RunningUi(
 )
 
 /**
- * Runs a single session: the master clock, interval chimes, box-breathing phases and
- * breath cues, all driven off wall-clock time. Owns the [ToneEngine] and releases it in
+ * Runs a single session: the master clock, bells, box-breathing phases and breath
+ * cues, all driven off wall-clock time. Owns the [SessionSounds] and releases it in
  * [onCleared] (which the SDK calls when this screen is popped).
+ *
+ * The session runs on the main thread because the audio player is bound to it; the
+ * loop only does a little arithmetic every [TICK_MS].
  */
 class RunningViewModel(
     private val settings: MeditationSettings,
+    audio: LightAudio,
+    vibrator: LightVibrator,
 ) : LightViewModel<Unit>() {
 
-    private val toneEngine = ToneEngine()
+    private val sounds = SessionSounds(audio, vibrator, viewModelScope)
     private var sessionJob: Job? = null
 
     private val _ui = MutableStateFlow(
@@ -43,57 +52,58 @@ class RunningViewModel(
     )
     val ui: StateFlow<RunningUi> = _ui.asStateFlow()
 
-    // Flips to true when the screen should pop back to config (session finished or paused).
-    private val _exit = MutableStateFlow(false)
-    val exit: StateFlow<Boolean> = _exit.asStateFlow()
+    // Keeps the screen awake from the start bell until the end bell has rung out.
+    private val _keepScreenOn = MutableStateFlow(true)
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
 
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         super.onScreenShow(screen)
         if (sessionJob == null) {
-            sessionJob = viewModelScope.launch(Dispatchers.Default) { runSession() }
+            sessionJob = viewModelScope.launch { runSession() }
         }
     }
 
-    override fun onAppPause() {
-        super.onAppPause()
-        // Screen sleeping backgrounds the tool; end the session cleanly (stop audio) and
-        // return to config on resume rather than desync the clock.
-        sessionJob?.cancel()
-        toneEngine.release()
-        _exit.value = true
-    }
+    // No onAppPause override: when the screen sleeps the session keeps running, and
+    // the silent bed in SessionSounds keeps it ringing bells on time.
 
     override fun onCleared() {
         super.onCleared()
         sessionJob?.cancel()
-        toneEngine.release()
+        sounds.release()
     }
 
     private suspend fun runSession() {
         val totalMs = settings.durationMinutes * 60_000L
-        val intervalMs = settings.intervalMinutes * 60_000L
+        val breathe = settings.mode == MeditationMode.BREATHE
+        // Interval bells are a Focus setting; Breathe hides the row, so ignore what's saved.
+        val intervalMs = if (breathe) 0L else settings.intervalMinutes * 60_000L
         val phaseMs = settings.breathSeconds * 1000L
         val cycleMs = phaseMs * 4
-        val breathe = settings.mode == MeditationMode.BREATHE
+
+        // Bell vibrations follow the user's LightOS haptics setting. Wait briefly for
+        // it before the start bell; if LightOS doesn't answer in time, vibrate.
+        sounds.vibrationEnabled = withTimeoutOrNull(HAPTICS_LOOKUP_MS) { refreshHapticsEnabled() } ?: true
         val startAt = System.currentTimeMillis()
 
         var lastIntervalIndex = 0L
-        // Seed to INHALE so the opening bell — not a duplicate cue — marks the first inhale.
+        // Seed to INHALE: the first inhale's cue is part of the start bell.
         var lastPhase: BreathPhase? = if (breathe) BreathPhase.INHALE else null
 
-        toneEngine.playChime() // gentle bell to begin
+        val cues = breathe && settings.breathCues
+        sounds.play(Sound.startBell(if (cues) settings.breathSeconds else null), silenceAfterMs = totalMs)
 
         while (coroutineContext.isActive) {
             val elapsed = System.currentTimeMillis() - startAt
             if (elapsed >= totalMs) break
 
-            val remaining = ((totalMs - elapsed + 999L) / 1000L).toInt() // ceil to whole seconds
+            val remainingMs = totalMs - elapsed
+            val remaining = ((remainingMs + 999L) / 1000L).toInt() // ceil to whole seconds
 
             if (intervalMs > 0L) {
                 val index = elapsed / intervalMs
                 if (index > lastIntervalIndex) {
                     lastIntervalIndex = index
-                    toneEngine.playChime()
+                    sounds.play(Sound.INTERVAL_BELL, silenceAfterMs = remainingMs)
                 }
             }
 
@@ -103,8 +113,8 @@ class RunningViewModel(
                 if (phase != lastPhase) {
                     if (settings.breathCues) {
                         when (phase) {
-                            BreathPhase.INHALE -> toneEngine.playInhaleCue()
-                            BreathPhase.EXHALE -> toneEngine.playExhaleCue()
+                            BreathPhase.INHALE -> sounds.play(Sound.BREATH_IN, silenceAfterMs = remainingMs)
+                            BreathPhase.EXHALE -> sounds.play(Sound.BREATH_OUT, silenceAfterMs = remainingMs)
                             else -> Unit
                         }
                     }
@@ -116,19 +126,22 @@ class RunningViewModel(
             delay(TICK_MS)
         }
 
-        toneEngine.playChime() // closing bell
+        sounds.play(Sound.END_BELL)
         _ui.value = RunningUi(
             settings = settings,
             remainingSeconds = 0,
             breathPhase = if (breathe) BreathPhase.HOLD_OUT else null,
             finished = true,
         )
-        delay(FINISHED_LINGER_MS)
-        _exit.value = true
+        // The completion page stays until it's closed or the tool is left; after the
+        // end bell, let the screen sleep as usual.
+        sounds.awaitQuiet(maxMs = END_BELL_MAX_MS)
+        _keepScreenOn.value = false
     }
 
     companion object {
         private const val TICK_MS = 100L
-        private const val FINISHED_LINGER_MS = 4_000L
+        private const val HAPTICS_LOOKUP_MS = 500L
+        private const val END_BELL_MAX_MS = 18_000L // chime_end.m4a is ~13.4s
     }
 }
