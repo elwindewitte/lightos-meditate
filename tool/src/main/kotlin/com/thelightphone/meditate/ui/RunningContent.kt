@@ -12,6 +12,7 @@ import com.thelightphone.meditate.MeditationMode
 import com.thelightphone.meditate.RunningUi
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightFullscreenModal
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
@@ -21,6 +22,11 @@ fun RunningContent(
     ui: RunningUi,
     onStop: () -> Unit,
 ) {
+    if (ui.finished) {
+        LightFullscreenModal(message = completionMessage(ui), onClose = onStop)
+        return
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         LightTopBar(
             center = LightTopBarCenter.Text("Meditate"),
@@ -54,6 +60,14 @@ fun RunningContent(
             ),
         )
     }
+}
+
+private fun completionMessage(ui: RunningUi): String {
+    val activity = when (ui.settings.mode) {
+        MeditationMode.FOCUS -> "focus"
+        MeditationMode.BREATHE -> "breathing"
+    }
+    return "Session complete\n${ui.settings.durationMinutes} min of $activity"
 }
 
 fun formatTime(totalSeconds: Int): String {
