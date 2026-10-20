@@ -86,10 +86,11 @@ class RunningViewModel(
         val startAt = System.currentTimeMillis()
 
         var lastIntervalIndex = 0L
-        // Seed to INHALE so the opening bell — not a duplicate cue — marks the first inhale.
+        // Seed to INHALE: the first inhale's cue is part of the start bell.
         var lastPhase: BreathPhase? = if (breathe) BreathPhase.INHALE else null
 
-        sounds.play(Sound.START_BELL, silenceAfterMs = totalMs)
+        val cues = breathe && settings.breathCues
+        sounds.play(Sound.startBell(if (cues) settings.breathSeconds else null), silenceAfterMs = totalMs)
 
         while (coroutineContext.isActive) {
             val elapsed = System.currentTimeMillis() - startAt

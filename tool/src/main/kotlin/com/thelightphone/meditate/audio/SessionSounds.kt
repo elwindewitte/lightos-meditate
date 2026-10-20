@@ -27,6 +27,15 @@ enum class Sound(
     val buzz: LightVibrationWaveform? = null,
 ) {
     START_BELL("sounds/chime_low.m4a", "Start", protectMs = 6_000L, buzz = strikes(200)),
+    // Breathe with cues: the start bell with the opening breath cues mixed in, one file
+    // per breath length, since the player can't layer a cue over the ringing bell. Each
+    // holds every cue that starts while the bell rings; the live cues they stand in for
+    // are skipped (protectMs = file length) and the next one follows the file.
+    START_BELL_BREATHE_2S("sounds/chime_low_breathe_2s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_3S("sounds/chime_low_breathe_3s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_4S("sounds/chime_low_breathe_4s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_5S("sounds/chime_low_breathe_5s.m4a", "Start", protectMs = 12_420L, buzz = strikes(200)),
+    START_BELL_BREATHE_6S("sounds/chime_low_breathe_6s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
     INTERVAL_BELL("sounds/chime_high.m4a", "Interval", protectMs = 4_000L, buzz = strikes(150)),
     // chime_end.m4a strikes at 0s, 1s and 2s, each softer than the last.
     END_BELL("sounds/chime_end.m4a", "End", protectMs = Long.MAX_VALUE, buzz = strikes(200, 170, 145)),
@@ -35,6 +44,18 @@ enum class Sound(
     ;
 
     val isCue: Boolean get() = this == BREATH_IN || this == BREATH_OUT
+
+    companion object {
+        /** The start bell, with the opening breath cues mixed in when there are cues. */
+        fun startBell(breathSeconds: Int?): Sound = when (breathSeconds) {
+            2 -> START_BELL_BREATHE_2S
+            3 -> START_BELL_BREATHE_3S
+            4 -> START_BELL_BREATHE_4S
+            5 -> START_BELL_BREATHE_5S
+            6 -> START_BELL_BREATHE_6S
+            else -> START_BELL
+        }
+    }
 }
 
 /** One [STRIKE_BUZZ_MS] pulse per strike, a second apart, at the given strengths. */
