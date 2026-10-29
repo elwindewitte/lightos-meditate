@@ -12,8 +12,6 @@ import com.thelightphone.meditate.MeditationMode
 import com.thelightphone.meditate.MeditationSettings
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
-import com.thelightphone.sdk.ui.LightTopBar
-import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 
 @Composable
@@ -27,17 +25,14 @@ fun ConfigContent(
     onStart: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        LightTopBar(
-            center = LightTopBarCenter.Text("Meditate"),
-            modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
-        )
-
+        // No top bar: the settings start at the top of the screen.
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 1f.gridUnitsAsDp()),
+                .padding(horizontal = 1f.gridUnitsAsDp())
+                .padding(top = 1f.gridUnitsAsDp()),
         ) {
             StepperRow(
                 value = settings.mode.label,
