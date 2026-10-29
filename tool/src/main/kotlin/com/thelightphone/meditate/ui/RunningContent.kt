@@ -29,7 +29,7 @@ fun RunningContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         LightTopBar(
-            center = LightTopBarCenter.Text("Meditate"),
+            center = LightTopBarCenter.Text(ui.settings.mode.label),
             modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
         )
 
