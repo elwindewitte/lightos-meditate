@@ -24,7 +24,7 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
 relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
-and changing fast. **Current SDK version: 0.2.0** (`gradle.properties` `sdkVersion`).
+and changing fast. **Current SDK version: 0.2.3** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -154,6 +154,15 @@ Use the `lightContext` wrapper instead of a raw Context.
   focus policy.
 - Recording/capture require the `RECORD_AUDIO` permission in `lighttool.toml`. LightOS
   drives the grant; the SDK throws a typed `LightAudio*Exception` if it's denied.
+- **Per-item usage** (SDK 0.2.3): `LightAudioItem(..., usage = LightAudioUsage.Speech)` lets one
+  queue mix speech and music. Only `Music` and `Speech` count (others are ignored with a log
+  warning); `null` follows `LightPlayerSpec.usage`. `LightQueueItem.usage` reports it back. The
+  item's usage drives audio processing and the lock-screen controls: previous/next for `Music`,
+  ±15s for `Speech`. `Alarm`/`VoiceCall` hide nothing. The tool's own controller keeps every
+  command. Source: `sdk/client/.../audio/AudioTypes.kt`, `LightAudioService.kt`.
+- Since 0.2.3 tapping the platform media session opens the tool (`setSessionActivity`). No wiring
+  needed. A detached reconnect must still match `LightPlayerSpec.usage`, even while the current
+  item plays with a different usage.
 - Foreground audio is supported (playback survives when the tool isn't front-most).
 - **Detached playback** (new, Aug 2026): pass `LightAudioPlayback.Detached` to
   `newPlayer(...)` and playback keeps running in a foreground service after the tool's
@@ -242,6 +251,29 @@ Use the `lightContext` wrapper instead of a raw Context.
   `LightJobResult.Success(message, outputFilePath)` / `Error(reason)` are what it shows.
   Worked reference: `examples/tool-manager-demo/`.
 - Worked reference: `examples/tool-manager-demo/`.
+- **Developer uninstall** (SDK 0.2.3): the Tool Manager's developer section gained an uninstall
+  form that takes a package name. It's gated by the OS-side `LightSdkServer.canBeUninstalledByToolManager`,
+  which defaults to `false`. The emulator turns it on; don't assume production LightOS does.
+
+### Backups (new, SDK 0.2.3)
+- Users can back tool data up to their own cloud storage (Google Drive, Dropbox, WebDAV). It
+  piggybacks on the Tool Manager: add `capabilities = ["tool-manager-provider"]`, then set
+  `canBeBackedUp = true` on each `ClientLeafNode` in `getToolManagerManifest()` (`showHiddenFiles =
+  true` includes dotfiles). Docs: `docs/backups/README.md`. Worked reference:
+  `examples/tool-manager-demo/`. There's no new permission or capability, and no backup API to call.
+- **Only files under `files/shared` are backed up**, so write them via `lightContext.fileShare`
+  under the leaf's `path`. A Room database, DataStore, or anything else in `filesDir` is **not**
+  backed up unless you export it there yourself.
+- Files are picked by last-modified time, so a rewritten file must get a new mtime or it won't
+  re-upload. Backups are append-only: deleting locally doesn't delete from the cloud. Subfolder
+  paths are flattened in the cloud layout, so same-named files from different folders share a
+  daily window folder.
+- **Off by default for third-party tools**: the user must switch the tool on in Settings >
+  Backups > Sources. Never assume `canBeBackedUp` means it's being backed up, and tell users where
+  the switch is. There is no restore path in the SDK or docs yet, so don't promise one.
+- Emulator test: `adb forward tcp:8090 tcp:8090` and `adb forward tcp:54449 tcp:54449`, then
+  Settings > Backups > Provider, Sources, and Last Run > Run Backup Now. The server side
+  (`sdk/server/.../backup/`, `com.thelightphone.backup`) is LightOS-only and not for tools.
 
 ### Haptics
 - Two pieces: `LightVibrator` does the vibration — get it from the screen as
@@ -262,9 +294,13 @@ Use the `lightContext` wrapper instead of a raw Context.
 ### Local storage (all provided via `lightContext`)
 - Key/value: `lightContext.dataStore` (`DataStore<Preferences>`, androidx.datastore).
 - Structured/relational: Room via `lightContext.buildDatabase(MyDb::class.java, "name")`
-  — see `examples/authenticator/` for a working Room example.
+  — see `examples/authenticator/` for a working Room example. Since SDK 0.2.3 it takes an optional
+  third `configure` lambda on the Room builder, e.g. `{ addMigrations(M1_2) }`.
 - Files: `lightContext.filesDir`; share-to-LightOS via `lightContext.fileShare`
-  (`sdk/client/.../LightFileShare.kt`, backed by `files/shared`).
+  (`sdk/client/.../LightFileShare.kt`, backed by `files/shared`). Binary-safe methods landed in SDK
+  0.2.3: `readStream`, `writeBytes`, `writeStream`. Use these, not `write`, for binary data.
+  `writeStream` goes through a hidden temp file and an atomic move, so a failed write leaves the
+  old file intact and a backup never sees a half-written one.
   **Changed in SDK 0.1.2:** `fileShare.list()` now returns `List<LightFileShare.LightFile>`
   (`name`, `lastModified: Instant`, `isFile`) instead of `List<String>` — add `.map { it.name }`
   if you wanted names. The `getUri()` content authority also moved from
@@ -285,6 +321,11 @@ Use the `lightContext` wrapper instead of a raw Context.
 - SDK 0.2.0 UI additions: `LightText(strikethrough = true)` (combines with `underline`), and
   `LightTextField(labelModifier = …, underlineStyleOverrides = LightTextFieldUnderlineStyle(
   widthFraction, thickness, color))` — any `null` falls back to the SDK default.
+- SDK 0.2.3 UI: `LightText` gained `lineHeight`. `LightBarButton.Text`/`Icon`/`LightIcon`
+  gained `enabled` (default `true`); only `Text` visibly dims when disabled, so an icon button
+  stops responding but looks unchanged.
+- **`LightText(monospace = true)` no longer switches font** (on SDK main after the `v0.2.3` tag, commit `698a965`): it keeps the normal
+  typeface and enables tabular figures (`tnum`), so digits line up but letters are proportional.
 - **The dictation (voice) key is now hidden by default** (SDK 0.1.2) — the LP3 keyboard
   doesn't support it as of v0.0.19. `defaultKeyboardOptions()` sets `displayVoice = false`,
   and `rememberKeyboardOptions(allowDictationKey = true)` is the opt-in. Don't offer
@@ -298,11 +339,11 @@ Use the `lightContext` wrapper instead of a raw Context.
   Fix by pointing `JAVA_HOME` at a real 17, e.g.
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
   (`brew install openjdk@17` if missing). Neither error means the sync or the code is broken.
-- Credentials: SDK libs come from GitHub Packages. Set `gpr.user`/`gpr.key` in
-  `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`). Note the LP3 keyboard now
-  resolves from **JitPack** (`com.github.lightphone:light-keyboard`, a public repo added
-  in `settings.gradle.kts`), so it no longer needs the token — but other SDK artifacts
-  still do.
+- Credentials: `gpr.user`/`gpr.key` in `local.properties` (or env `GITHUB_ACTOR`/`GITHUB_TOKEN`)
+  are only read by the publishing block in `build.gradle.kts`. As of SDK 0.2.3,
+  `settings.gradle.kts` resolves dependencies from Google, Maven Central and **JitPack** (the LP3
+  keyboard), with no GitHub Packages repo listed, so a normal build shouldn't need a token.
+  Re-check this if a dependency 401s.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
@@ -321,7 +362,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
   design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
   Light-side infrastructure — nothing for a tool to call.
-- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.0 — don't count on it yet.**
+- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.3 — don't count on it yet.**
   (The supported route to a phone is now submitting via the dashboard, above.)
   The old blocker (no adb/USB path to the device) is still true, but the SDK now ships the
   device-side machinery for a different route: the **Tool Manager**, a local-WiFi web UI on
@@ -408,6 +449,14 @@ Use the `lightContext` wrapper instead of a raw Context.
     `com.thelightphone.sdk.ui.LightQrCodeScanner` breaks (a compile error). If you set
     `formats` to non-QR codes, also pass `onScannedBarcode`. Otherwise those scans are
     dropped without any error.
+  - **Monospace text changed** (after the `v0.2.3` tag): `LightText(monospace = true)` no longer uses a
+    monospace font, only tabular digits. It compiles fine, so `check` won't catch it. Any layout
+    relying on letters lining up (ASCII tables, codes) needs another look on the emulator.
+  - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
+    hides previous/next from external controllers. This is a silent behavior change too.
+  - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
+    `onClick`, and `LightText` gained `lineHeight` before `color`. Named arguments and trailing
+    lambdas are fine; positional calls get a compile error, so `check` catches them.
   - **Template README conflicts every time upstream edits its README.** Keep ours
     (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
     conflicts when both sides append at the end — keep both blocks.
