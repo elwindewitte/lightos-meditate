@@ -24,7 +24,7 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
 relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
-and changing fast. **Current SDK version: 0.2.3** (`gradle.properties` `sdkVersion`).
+and changing fast. **Current SDK version: 0.2.4** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -275,6 +275,32 @@ Use the `lightContext` wrapper instead of a raw Context.
   Settings > Backups > Provider, Sources, and Last Run > Run Backup Now. The server side
   (`sdk/server/.../backup/`, `com.thelightphone.backup`) is LightOS-only and not for tools.
 
+### Notifications (new, SDK 0.2.4)
+- `lightContext.notifications` → `LightNotifications` (`sdk/client/.../LightNotifications.kt`).
+  `post(title, text)` shows a single notification for the tool. Calling it again replaces the
+  previous one. `cancel()` clears it. There's one fixed channel and id, and the system info icon.
+  You can't set an icon, action, or tap target.
+- Declare `android.permission.POST_NOTIFICATIONS` in `lighttool.toml`, which was already
+  allow-listed, and request it at runtime before posting. `post` is `@RequiresPermission`.
+  LightOS now grants it by default (`LightSdkServer` default grantable set).
+- While a notification is active, LightOS shows an asterisk beside the tool in the toolbox and
+  on the standby screen.
+- **Design ethos still applies:** no notifications meant to pull the user back. Only use this
+  for something the user explicitly asked to be told about, like a timer they set or a
+  download they started.
+
+### Large heap (new, SDK 0.2.4)
+- An optional `largeHeap = true` in the `[tool]` table of `lighttool.toml` makes the plugin
+  emit `android:largeHeap="true"` on `<application>`. It defaults to false, and a non-boolean
+  value fails the build (`LightToolMetadata.validateLargeHeap`, `ManifestGenerator.kt`). Only use
+  it if the tool really holds big bitmaps or buffers.
+
+### Files Light's build server requires (SDK 0.2.4 docs)
+- `docs/repo/README.md` §Required files: the dashboard builder reads only `gradle.properties`
+  (its `sdkVersion` picks the builder image), `tool/lighttool.toml`, `tool/build.gradle.kts` and
+  `tool/src/main/`. Everything else is ignored and the tool is built against a pinned SDK, but
+  you still need the rest to build locally. Don't delete these when trimming a repo.
+
 ### Haptics
 - Two pieces: `LightVibrator` does the vibration — get it from the screen as
   `sealedActivity.vibrator` (SDK 0.2.0; it **replaced the deleted `LightHapticFeedback`**).
@@ -452,6 +478,13 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Monospace text changed** (after the `v0.2.3` tag): `LightText(monospace = true)` no longer uses a
     monospace font, only tabular digits. It compiles fine, so `check` won't catch it. Any layout
     relying on letters lining up (ASCII tables, codes) needs another look on the emulator.
+  - **SDK release workflows come along with the sync** (SDK 0.2.4): `.github/workflows/release.yml`
+    and `release-preview.yml` (plus `.github/scripts/`) are Light's auto-release machinery. They
+    have no repo guard, so in a tool repo `release.yml` runs on pushes to `main` that touch
+    `tool/**`, `gradle.properties` and similar paths, then fails for lack of
+    `RELEASE_APP_*` secrets. This is a red ❌, not a broken build. Delete those two workflows in
+    a tool repo if the noise bothers you (a later sync may bring them back). `pr-check.yml`
+    also gained a "Release script tests" step.
   - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
     hides previous/next from external controllers. This is a silent behavior change too.
   - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
