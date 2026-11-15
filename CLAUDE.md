@@ -24,7 +24,7 @@ edit `tool/lighttool.toml` (id, label, permissions) before you ship.
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
 relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
-and changing fast. **Current SDK version: 0.2.4** (`gradle.properties` `sdkVersion`).
+and changing fast. **Current SDK version: 0.2.7** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -34,6 +34,12 @@ and changing fast. **Current SDK version: 0.2.4** (`gradle.properties` `sdkVersi
   AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
 - `versionName` must be `major.minor.patch` semver (e.g. `0.0.1`) — the plugin now
   rejects anything else (`LightToolMetadata.validateVersionName`). `"1.0"` fails; use `"1.0.0"`.
+- **Tool ids in Light's namespaces are reserved** (SDK 0.2.5): any id whose *second* segment
+  is `lightphone` or `thelightphone` (`com.thelightphone.*`, `org.lightphone.*`, …) is
+  Light's. Locally it's only a build **warning** (`LightToolPolicy.isReservedToolId`, warned in
+  `LightSdkPlugin.kt`), but the dashboard won't register it and the build server rejects it.
+  The template's id is now `com.example.mytool`; use a namespace you own, e.g. `com.yourname.mytool`.
+  The bundled `examples/` keep `com.thelightphone.*` ids, so `check` prints that warning for them; ignore it.
 - `serverPackage` (in `lighttool.toml`) **must be `com.lightos`** since SDK 0.2.0 — any
   other value fails the build (`LightToolMetadata.validateServerPackage`) unless you pass
   `-DlightSdk.allowAltServerPackage=true`. For the LightOS emulator, set
@@ -301,6 +307,30 @@ Use the `lightContext` wrapper instead of a raw Context.
   `tool/src/main/`. Everything else is ignored and the tool is built against a pinned SDK, but
   you still need the rest to build locally. Don't delete these when trimming a repo.
 
+### Images & video (new, SDK 0.2.6)
+- `lightContext.media` → `LightMedia` (`sdk/client/.../LightMedia.kt`). Read-only access to the
+  phone's photo/video library; no raw `MediaStore`/`ContentResolver` in the tool.
+- `loadImages(limit = 100)` / `loadVideos(limit = 100)` → `Library<Item.Image|Item.Video>`
+  (`items`, `truncated`). Each item has `id`, `name`, `sizeBytes`. **These two are plain
+  (non-`suspend`) blocking queries**, so call them off the main thread (e.g. `withContext(Dispatchers.IO)`).
+- `suspend decodeImage(item)` → `ImageBitmap?` (downsampled) for Compose `Image`;
+  `@Composable Video(item, modifier, scale)` plays a video in-frame;
+  `suspend readItem(item) { input -> … }` gives a raw `InputStream` that's only valid inside the
+  block. It returns null if the file has been removed.
+- Declare `android.permission.READ_MEDIA_IMAGES` and/or `READ_MEDIA_VIDEO` in `lighttool.toml`
+  (newly allow-listed) and request them at runtime. LightOS grants them by default
+  (`LightSdkServer` default grantable set). Docs: `sdk/client/README.md` §Images and video.
+
+### Contacts (new, SDK 0.2.7)
+- `lightContext.contacts` → `LightContacts` (`sdk/client/.../LightContacts.kt`). Read-only.
+- `suspend load(limit = 100)` → `Directory(contacts: List<Contact(id, name)>, truncated)`. A
+  negative `limit` returns all of them. `suspend loadDetails(id)` → `Details?` with `phones`,
+  `emails`, `addresses`, `websites`, `events` (each `List<LabeledValue(label, value)>`), `organization`, `note`.
+  Both run on `Dispatchers.IO` already.
+- Declare `android.permission.READ_CONTACTS` (newly allow-listed) and request it at runtime.
+  LightOS grants it by default. There's no write access and no way to dial from a tool yet (see Dialer).
+  Worked reference: `examples/ui-demo/.../UiDemoContactsScreen.kt`.
+
 ### Haptics
 - Two pieces: `LightVibrator` does the vibration — get it from the screen as
   `sealedActivity.vibrator` (SDK 0.2.0; it **replaced the deleted `LightHapticFeedback`**).
@@ -490,6 +520,15 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
     `onClick`, and `LightText` gained `lineHeight` before `color`. Named arguments and trailing
     lambdas are fine; positional calls get a compile error, so `check` catches them.
+  - **Squash-merged sync PRs make the next sync conflict.** A squash merge copies the SDK
+    changes into `main` without the upstream history, so the next `/sync-sdk` replays them and
+    conflicts wherever upstream later touched the same lines (`gradle.properties` `sdkVersion`,
+    `LightActivity.kt`, `sdk/client/README.md` in the Nov-2026 sync). For SDK files, take
+    upstream's side (`git checkout --theirs <file>`) and keep ours for README.md. **Merge sync PRs
+    with a merge commit, not "Squash and merge"**, so this doesn't repeat.
+  - **Reserved tool-id warning** (SDK 0.2.5): the sync renamed the template id to
+    `com.example.mytool`. If your tool still uses `com.thelightphone.*` / `*.lightphone.*`, the
+    build warns, and the dashboard and build server reject it. Rename before registering.
   - **Template README conflicts every time upstream edits its README.** Keep ours
     (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
     conflicts when both sides append at the end — keep both blocks.
