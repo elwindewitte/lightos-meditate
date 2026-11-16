@@ -8,7 +8,7 @@ facts about the SDK; the design ethos and technical rules apply to any Light too
 
 **When you start a real tool, replace this section** with a short statement of what the
 tool is *and is not* — its one job, what's in scope for v1, and what's explicitly out.
-Keep that scope honest and ask before adding features beyond it.
+The blank to start from is at the end, under "Starting a new tool". Keep that scope honest and ask before adding features beyond it.
 
 Placeholder tool code lives in `tool/src/main/kotlin/com/thelightphone/sample/`
 (`HomeScreen`, `DetailScreen`, `ToolEntryPoint`). Rename that package to your own and
@@ -555,8 +555,66 @@ Use the `lightContext` wrapper instead of a raw Context.
   token, and tighten this if you ever accept outside contributions.
 
 ## Starting a new tool from this template
-1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut
-   the placeholder screens.
-2. Set `id`, `label`, and `permissions` in `tool/lighttool.toml`.
-3. Rewrite the "What this is" section above with your tool's real scope.
-4. Build the dev loop on the emulator (`docs/system_app/`), not real hardware.
+Every tool starts with a **milestone 0: plan** PR and no code, with its docs in the same
+shape as `elwindewitte/lightos-transit`. The blanks are already at their final paths. Fill in
+every `<placeholder>` and delete the `<!-- hints -->`:
+- `README.md` — what the tool does, features, status, build, license. Delete the template
+  note at the top.
+- `CHANGELOG.md` — New / Improved / Fixed per version.
+- `product/SPEC.md` (screens, for design), `ARCHITECTURE.md` (how it's built, risks),
+  `DECISIONS.md` (D-numbered: chosen, why, catch, rejected), `ROADMAP.md` (milestone N ships
+  as `0.N.0`; the last milestone is daily use, then 1.0.0).
+- The "What this is" section at the top of this file, replaced with the blank below.
+
+These files are the tool's own from then on. `/sync-template` always keeps the tool's
+versions of them. When the template changes their *format*, it shows what changed and asks
+whether to bring the tool's docs up to date. It never overwrites them.
+
+Then:
+1. Create the repo private from this template (`gh repo create <me>/lightos-<tool> --private
+   --template elwindewitte/lightos-tool`). Don't clone it into `~/conductor/repos/`; that folder
+   is Conductor's. Add the repo to Conductor and work in its workspace.
+2. Set `id` (`io.github.<you>.<tool>`), `label`, and `versionName = "0.0.1"` in
+   `tool/lighttool.toml`. Add permissions and capabilities in milestone 1, when the code needs them.
+3. In milestone 1, rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package
+   and gut the placeholder screens.
+4. Build the dev loop on the emulator (`docs/system_app/`), then check on the phone.
+
+### Blank "What this is" section
+Replace the title and "What this is" section at the top of this file with this:
+
+````markdown
+## What this is
+**<Tool name>** is <what it is, in one sentence> for the Light Phone III. It is built on the
+Light SDK (a fork of `lightphone/light-sdk`, via the `elwindewitte/lightos-tool` template).
+<Where its data comes from, and what it does *not* need: keys, accounts, a server.>
+
+**Its one job:** <one sentence>.
+
+**In v1:** <everything 1.0 will do, as one comma-separated sentence or two>.
+
+**Explicitly out of v1:** <what it won't do, and where the reason lives, e.g. DECISIONS D1>.
+Ask before adding anything beyond this scope.
+
+**Status:** milestone <N> (<name>) (`product/ROADMAP.md`). The tool lives in
+`tool/src/main/kotlin/io/github/elwindewitte/<tool>/` (id `io.github.elwindewitte.<tool>`).
+<What's built so far, in a sentence or two. Update at the end of every milestone.>
+
+<!-- Optional: **Testing on the emulator** (things that cost time once) — add a bullet for
+every emulator trick or trap you hit, so the next session doesn't hit it again. -->
+
+**Read these before building** (they are the source of truth for the product):
+- `product/SPEC.md` — screens, flows and the visual language (for design).
+- `product/ARCHITECTURE.md` — <data sources, storage, the SDK pieces used>, open risks.
+- `product/ROADMAP.md` — milestones.
+- `CHANGELOG.md` — what is new, improved and fixed per version. Add a line for every
+  user-visible change, under the unreleased version.
+- **Versions.** Until 1.0.0, every milestone is its own version: milestone N ships as
+  `0.N.0`. When a milestone starts, bump `versionName` to the next minor version and
+  `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
+  the top of `CHANGELOG.md`. Date it when the milestone's PR is merged. Anything shipped between
+  milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
+  features in it. From 1.0.0 on, plain semver. `versionCode` must rise with every build, never repeat.
+- `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue
+  a decision there without new facts; update the log if one changes.
+````
