@@ -469,7 +469,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   explains what it found in plain words, and lists options as text (recommended first) before
   opening anything. Before the review it checks the version: a version that already shipped but
   still says "unreleased" in `CHANGELOG.md` gets its date, and the branch's changes move to the
-  next version, with `versionName` and `versionCode` raised to match.
+  next version, with `versionName` and `versionCode` raised to match. It also tags each shipped
+  version's merge commit `<tool>-vX.Y.Z` (e.g. `driving-v0.2.0`; the prefix keeps it apart from
+  the SDK's `vX.Y.Z` tags) and asks before pushing the tags.
 - Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
   It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
   `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It

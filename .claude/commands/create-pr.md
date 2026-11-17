@@ -25,14 +25,22 @@ and keep it short. Follow these steps in order.
      there's no `CHANGELOG.md`, or if it still has the template's `<Tool name>` placeholder.
      - Read the top `## X.Y.Z — …` heading in `origin/main`'s `CHANGELOG.md`
        (`git show origin/main:CHANGELOG.md`). Skip the example inside the `<!-- -->` comment.
-       If it says "unreleased", find out whether X.Y.Z has already shipped: a merged PR with
-       X.Y.Z in its title
-       (`gh pr list --repo <owner>/<repo> --state merged --search "X.Y.Z in:title" --json number,title,mergedAt`,
+       If it says "unreleased", find out whether X.Y.Z has already shipped: a version tag
+       `<tool>-vX.Y.Z` (see below), or a merged PR with X.Y.Z in its title
+       (`gh pr list --repo <owner>/<repo> --state merged --search "X.Y.Z in:title" --json number,title,mergedAt,mergeCommit`,
        with `<owner>/<repo>` from `git remote get-url origin`, as in step 6). Match the
-       version exactly, so `0.2.1` doesn't match `0.2.10`. Don't go by git tags: a tool repo
-       also carries the SDK's release tags (`v0.2.0` …) from `upstream`, in the same format. If it shipped, replace
-       "unreleased" with the day it shipped (`YYYY-MM-DD`, local time). Do the same for
-       any older "unreleased" headings that shipped too.
+       version exactly, so `0.2.1` doesn't match `0.2.10`. Never go by a bare `vX.Y.Z` tag: a
+       tool repo also carries the SDK's release tags (`v0.2.0` …) from `upstream`, in that
+       format. If it shipped, replace "unreleased" with the day it shipped (`YYYY-MM-DD`, local
+       time). Do the same for any older "unreleased" headings that shipped too.
+     - **Tag shipped versions.** A version tag is `<tool>-vX.Y.Z`, where `<tool>` is the last
+       part of `id` in `tool/lighttool.toml` (`io.github.elwindewitte.driving` → `driving-v0.2.0`).
+       The prefix keeps it apart from the SDK's tags. For every dated version in the changelog
+       without a tag (`git ls-remote --tags origin`), find its merged PR as above and tag that
+       PR's merge commit (`mergeCommit.oid`) locally:
+       `git tag -a <tool>-vX.Y.Z <oid> -m "<Tool label> X.Y.Z"`. A version with no merged PR to
+       be found gets no tag; say so. **Don't push tags yet**: that's public and hard to take
+       back, so it waits for my answer in step 4.
      - Then make sure this branch's changes sit under a version that hasn't shipped. If the
        branch already opened a newer "unreleased" section and raised `versionName`, leave it.
        Otherwise open the next one at the top of `CHANGELOG.md`: a patch (`X.Y.Z+1`) by
@@ -40,8 +48,8 @@ and keep it short. Follow these steps in order.
        `product/ROADMAP.md`). Move the branch's own changelog lines into it, set
        `versionName` to match in `tool/lighttool.toml`, and raise `versionCode` by one.
      - Commit this on its own ("Date X.Y.Z, open X.Y.Z+1"). In step 3, before the findings,
-       say in one line what you dated and which version you opened, so I can say "make it a
-       minor version instead" in my reply.
+       say in one line what you dated, which version you opened, and which tags you made on
+       which commits, so I can say "make it a minor version instead" or "no tags" in my reply.
 
 2. **Review the changes.** Invoke the `code-review` skill with the explicit target
    `origin/main...HEAD`. Don't rely on its default scope: once the branch is pushed, the
@@ -72,6 +80,8 @@ and keep it short. Follow these steps in order.
      4. Stop — don't open a PR
      ```
    - With no findings, offer just "Open the PR (recommended)" and "Stop".
+   - If step 1 made tags, name them in the options that open the PR ("…, then open the PR
+     and push tag driving-v0.2.0"), and add one option that opens the PR without pushing them.
    - I may answer with a number or in my own words ("fix 1 and 3") — both are fine.
 
 5. **Do what I picked.**
@@ -84,6 +94,9 @@ and keep it short. Follow these steps in order.
      before your fixes (`git restore` on the files you changed; your earlier commits stay),
      so a broken half-fix is never left lying around, and stop.
    - Commit the fixes with a clear message, then `git push -u origin HEAD`.
+   - If I chose to push the tags, push each by name (`git push origin <tool>-vX.Y.Z`), never
+     `--tags`, which would also push the SDK's tags. If I didn't, delete them locally
+     (`git tag -d`), so a later run asks again.
 
 6. **Open the PR.** Follow the "`gh pr create` picking the wrong base repo" rule in
    CLAUDE.md (under "Known post-sync gotchas"). In short: take `<owner>/<repo>` from
