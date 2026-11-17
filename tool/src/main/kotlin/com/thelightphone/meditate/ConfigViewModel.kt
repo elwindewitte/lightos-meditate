@@ -20,16 +20,18 @@ class ConfigViewModel(
     /** The latest settings — used when starting a session. */
     val current: MeditationSettings get() = _settings.value
 
-    // Whether the user has changed a setting since this view model was made.
-    private var edited = false
+    // Whether the saved settings have loaded. Until then taps and START are ignored, so a
+    // tap can't save the defaults over the saved settings or start a default session.
+    // The load takes a few milliseconds.
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     // Load once: this view model lives as long as the setup screen, and every change
-    // after that is already in _settings. A load that finishes after the user's first
-    // tap is dropped rather than undoing the tap.
+    // after that is already in _settings.
     init {
         viewModelScope.launch {
-            val saved = dataStore.loadSettings()
-            if (!edited) _settings.value = saved
+            _settings.value = dataStore.loadSettings()
+            _loaded.value = true
         }
     }
 
@@ -57,7 +59,7 @@ class ConfigViewModel(
     // Saved on the main thread so the saves reach DataStore in tap order (DataStore does
     // its own file work off the main thread).
     private fun apply(new: MeditationSettings) {
-        edited = true
+        if (!_loaded.value) return
         _settings.value = new
         viewModelScope.launch { dataStore.saveSettings(new) }
     }

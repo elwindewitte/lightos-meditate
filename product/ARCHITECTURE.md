@@ -36,8 +36,9 @@ capabilities = []
 
 ## Session clock
 - `RunningViewModel.runSession()` runs on Main (the player is bound to it) and ticks every
-  100ms. Everything is computed from wall-clock time since the start, so a late tick never
-  makes the session drift.
+  100ms. Everything is computed from the time since boot (`SystemClock.elapsedRealtime()`)
+  since the start, so a late tick never makes the session drift, and changing the phone's
+  clock can't move it. Bell protection uses the same clock.
 - Interval bells fire when `elapsed / interval` moves on. Breath phase is
   `(elapsed % 4·pace) / pace`. Interval bells are ignored in Breathe mode even if one is saved.
 - Before the start bell it waits up to 500ms for the LightOS haptics setting
