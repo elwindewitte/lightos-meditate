@@ -166,6 +166,12 @@ Follow these steps in order and do not skip the safety checks.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
+   - **Tell me to merge it with "Create a merge commit"**, never "Squash and merge": squashing
+     drops the history this sync just brought in, and the next sync conflicts. Conductor's Merge
+     button squashes, so merge on GitHub. Check the repo enforces it with
+     `gh api repos/<me>/<my-repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`;
+     if squash or rebase is still allowed, offer the command that turns them off (see "Merge
+     commits only" in CLAUDE.md), and don't run it without my yes.
    - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
      "Gradle check" fails with a **401 Unauthorized** fetching a
      `com.thelightphone…` package, that is NOT a code problem — this repo is just

@@ -71,12 +71,15 @@ and keep it short. Follow these steps in order.
    - Body: a few bullets on what changed, then "Review": which findings were fixed and
      which were left, each with a one-line reason.
    - If a PR for this branch already exists, push and tell me its URL instead.
-   - **Say how to merge it.** Run `git log --merges --oneline origin/main..HEAD`.
-     - If that lists merge commits (e.g. a `/sync-sdk` or `/sync-template` merge rode along
-       on this branch): it **must** be merged with **"Create a merge commit"**, never
-       "Squash and merge". Squashing throws away the SDK/template history, and the next sync
-       then conflicts (see "Squash-merged sync PRs" in CLAUDE.md).
-     - If it lists nothing: either button is fine. "Squash and merge" keeps `main` tidy.
+   - **Say how to merge it: always "Create a merge commit"**, never "Squash and merge".
+     Squashing throws away the SDK/template history that `/sync-sdk` and `/sync-template` rely
+     on, and the next sync then conflicts (see "Merge commits only" and "Squash-merged sync PRs"
+     in CLAUDE.md). Conductor's Merge button squashes, so tell me to merge on GitHub instead.
      Put this as a one-line "How to merge" at the end of the PR body, too.
+   - **Check the repo enforces it.** Run
+     `gh api repos/<owner>/<repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`.
+     If squash or rebase is still allowed, say so in one line and offer the command that turns
+     them off (see "Merge commits only" in CLAUDE.md). It changes a GitHub setting, so don't run
+     it without my yes.
    - Finish with one short message: the PR URL, one line on what was fixed or left, and
-     which merge button to use.
+     the merge button to use ("Create a merge commit", on GitHub).
