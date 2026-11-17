@@ -467,7 +467,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   source you need, whenever; the two commands don't depend on each other.
 - Open PRs with `/create-pr` (`.claude/commands/create-pr.md`). It runs `/code-review` first,
   explains what it found in plain words, and lists options as text (recommended first) before
-  opening anything.
+  opening anything. Before the review it checks the version: a version that already shipped but
+  still says "unreleased" in `CHANGELOG.md` gets its date, and the branch's changes move to the
+  next version, with `versionName` and `versionCode` raised to match.
 - Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
   It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
   `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It
@@ -630,7 +632,8 @@ every emulator trick or trap you hit, so the next session doesn't hit it again. 
 - **Versions.** Until 1.0.0, every milestone is its own version: milestone N ships as
   `0.N.0`. When a milestone starts, bump `versionName` to the next minor version and
   `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
-  the top of `CHANGELOG.md`. Date it when the milestone's PR is merged. Anything shipped between
+  the top of `CHANGELOG.md`. Date it with the day its PR is merged; if that's missed,
+  `/create-pr` dates it on the next PR and opens the next version. Anything shipped between
   milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
   features in it. From 1.0.0 on, plain semver. `versionCode` must rise with every build, never repeat.
 - `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue

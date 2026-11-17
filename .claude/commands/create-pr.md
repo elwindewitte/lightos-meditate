@@ -19,6 +19,28 @@ and keep it short. Follow these steps in order.
        `local.properties`, logs, scratch files). Mention that you left those out.
    - Run `git fetch origin` and `git diff --stat origin/main...HEAD`. If there's no
      difference, tell me there's nothing to open a PR for and stop.
+   - **Check the version.** Nothing runs when a PR is merged, so a shipped version can stay
+     marked "unreleased", and the next change then lands in a version that already shipped.
+     Catch that here, before the review, so the review sees the fix. Skip this check if
+     there's no `CHANGELOG.md`, or if it still has the template's `<Tool name>` placeholder.
+     - Read the top `## X.Y.Z — …` heading in `origin/main`'s `CHANGELOG.md`
+       (`git show origin/main:CHANGELOG.md`). Skip the example inside the `<!-- -->` comment.
+       If it says "unreleased", find out whether X.Y.Z has already shipped: a tag `vX.Y.Z`,
+       or a merged PR with X.Y.Z in its title
+       (`gh pr list --repo <owner>/<repo> --state merged --search "X.Y.Z in:title" --json number,title,mergedAt`,
+       with `<owner>/<repo>` from `git remote get-url origin`, as in step 6). Match the
+       version exactly, so `0.2.1` doesn't match `0.2.10`. If it shipped, replace
+       "unreleased" with the day it shipped (`YYYY-MM-DD`, local time). Do the same for
+       any older "unreleased" headings that shipped too.
+     - Then make sure this branch's changes sit under a version that hasn't shipped. If the
+       branch already opened a newer "unreleased" section and raised `versionName`, leave it.
+       Otherwise open the next one at the top of `CHANGELOG.md`: a patch (`X.Y.Z+1`) by
+       default, or the next minor version if this branch is a milestone (per
+       `product/ROADMAP.md`). Move the branch's own changelog lines into it, set
+       `versionName` to match in `tool/lighttool.toml`, and raise `versionCode` by one.
+     - Commit this on its own ("Date X.Y.Z, open X.Y.Z+1"). In step 3, before the findings,
+       say in one line what you dated and which version you opened, so I can say "make it a
+       minor version instead" in my reply.
 
 2. **Review the changes.** Invoke the `code-review` skill with the explicit target
    `origin/main...HEAD`. Don't rely on its default scope: once the branch is pushed, the
