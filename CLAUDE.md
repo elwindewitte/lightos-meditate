@@ -29,7 +29,7 @@ bundled under `tool/src/main/assets/sounds/`.
 ## Technical rules — from SDK source (fork of lightphone/light-sdk)
 All facts below are read from this repo's source, not guessed. File references are
 relative to the repo root. Re-verify after each `/sync-sdk` — the SDK is early
-and changing fast. **Current SDK version: 0.2.0** (`gradle.properties` `sdkVersion`).
+and changing fast. **Current SDK version: 0.2.7** (`gradle.properties` `sdkVersion`).
 
 ### Where the tool code goes
 - Write the tool in the `tool/` module: `tool/src/main/kotlin/`.
@@ -39,6 +39,16 @@ and changing fast. **Current SDK version: 0.2.0** (`gradle.properties` `sdkVersi
   AndroidManifest from `lighttool.toml` (`plugin/.../ManifestGenerator.kt`).
 - `versionName` must be `major.minor.patch` semver (e.g. `0.0.1`) — the plugin now
   rejects anything else (`LightToolMetadata.validateVersionName`). `"1.0"` fails; use `"1.0.0"`.
+- **Tool ids in Light's namespaces are reserved** (SDK 0.2.5): any id whose *second* segment
+  is `lightphone` or `thelightphone` (`com.thelightphone.*`, `org.lightphone.*`, …) is
+  Light's. Locally it's only a build **warning** (`LightToolPolicy.isReservedToolId`, warned in
+  `LightSdkPlugin.kt`), but the dashboard won't register it and the build server rejects it.
+  The template's id is now `com.example.mytool`. **The convention for tools made from this template
+  is `io.github.<username>.<toolname>`** (GitHub username, lowercase; tool name = repo name minus
+  `lightos-`, lowercase, only `a-z0-9`, e.g. `lightos-transit` → `io.github.elwindewitte.transit`), with the Kotlin package to match. This is a house rule,
+  not Light's: Light only needs a valid, non-reserved, globally unique id (`docs/tool_metadata/README.md`).
+  **Never change a published id.** Light treats a new id as a different tool. `/review-tool` checks both.
+  The bundled `examples/` keep `com.thelightphone.*` ids, so `check` prints that warning for them; ignore it.
 - `serverPackage` (in `lighttool.toml`) **must be `com.lightos`** since SDK 0.2.0 — any
   other value fails the build (`LightToolMetadata.validateServerPackage`) unless you pass
   `-DlightSdk.allowAltServerPackage=true`. For the LightOS emulator, set
@@ -162,6 +172,15 @@ Use the `lightContext` wrapper instead of a raw Context.
   focus policy.
 - Recording/capture require the `RECORD_AUDIO` permission in `lighttool.toml`. LightOS
   drives the grant; the SDK throws a typed `LightAudio*Exception` if it's denied.
+- **Per-item usage** (SDK 0.2.3): `LightAudioItem(..., usage = LightAudioUsage.Speech)` lets one
+  queue mix speech and music. Only `Music` and `Speech` count (others are ignored with a log
+  warning); `null` follows `LightPlayerSpec.usage`. `LightQueueItem.usage` reports it back. The
+  item's usage drives audio processing and the lock-screen controls: previous/next for `Music`,
+  ±15s for `Speech`. `Alarm`/`VoiceCall` hide nothing. The tool's own controller keeps every
+  command. Source: `sdk/client/.../audio/AudioTypes.kt`, `LightAudioService.kt`.
+- Since 0.2.3 tapping the platform media session opens the tool (`setSessionActivity`). No wiring
+  needed. A detached reconnect must still match `LightPlayerSpec.usage`, even while the current
+  item plays with a different usage.
 - Foreground audio is supported (playback survives when the tool isn't front-most).
 - **Detached playback** (new, Aug 2026): pass `LightAudioPlayback.Detached` to
   `newPlayer(...)` and playback keeps running in a foreground service after the tool's
@@ -250,6 +269,79 @@ Use the `lightContext` wrapper instead of a raw Context.
   `LightJobResult.Success(message, outputFilePath)` / `Error(reason)` are what it shows.
   Worked reference: `examples/tool-manager-demo/`.
 - Worked reference: `examples/tool-manager-demo/`.
+- **Developer uninstall** (SDK 0.2.3): the Tool Manager's developer section gained an uninstall
+  form that takes a package name. It's gated by the OS-side `LightSdkServer.canBeUninstalledByToolManager`,
+  which defaults to `false`. The emulator turns it on; don't assume production LightOS does.
+
+### Backups (new, SDK 0.2.3)
+- Users can back tool data up to their own cloud storage (Google Drive, Dropbox, WebDAV). It
+  piggybacks on the Tool Manager: add `capabilities = ["tool-manager-provider"]`, then set
+  `canBeBackedUp = true` on each `ClientLeafNode` in `getToolManagerManifest()` (`showHiddenFiles =
+  true` includes dotfiles). Docs: `docs/backups/README.md`. Worked reference:
+  `examples/tool-manager-demo/`. There's no new permission or capability, and no backup API to call.
+- **Only files under `files/shared` are backed up**, so write them via `lightContext.fileShare`
+  under the leaf's `path`. A Room database, DataStore, or anything else in `filesDir` is **not**
+  backed up unless you export it there yourself.
+- Files are picked by last-modified time, so a rewritten file must get a new mtime or it won't
+  re-upload. Backups are append-only: deleting locally doesn't delete from the cloud. Subfolder
+  paths are flattened in the cloud layout, so same-named files from different folders share a
+  daily window folder.
+- **Off by default for third-party tools**: the user must switch the tool on in Settings >
+  Backups > Sources. Never assume `canBeBackedUp` means it's being backed up, and tell users where
+  the switch is. There is no restore path in the SDK or docs yet, so don't promise one.
+- Emulator test: `adb forward tcp:8090 tcp:8090` and `adb forward tcp:54449 tcp:54449`, then
+  Settings > Backups > Provider, Sources, and Last Run > Run Backup Now. The server side
+  (`sdk/server/.../backup/`, `com.thelightphone.backup`) is LightOS-only and not for tools.
+
+### Notifications (new, SDK 0.2.4)
+- `lightContext.notifications` → `LightNotifications` (`sdk/client/.../LightNotifications.kt`).
+  `post(title, text)` shows a single notification for the tool. Calling it again replaces the
+  previous one. `cancel()` clears it. There's one fixed channel and id, and the system info icon.
+  You can't set an icon, action, or tap target.
+- Declare `android.permission.POST_NOTIFICATIONS` in `lighttool.toml`, which was already
+  allow-listed, and request it at runtime before posting. `post` is `@RequiresPermission`.
+  LightOS now grants it by default (`LightSdkServer` default grantable set).
+- While a notification is active, LightOS shows an asterisk beside the tool in the toolbox and
+  on the standby screen.
+- **Design ethos still applies:** no notifications meant to pull the user back. Only use this
+  for something the user explicitly asked to be told about, like a timer they set or a
+  download they started.
+
+### Large heap (new, SDK 0.2.4)
+- An optional `largeHeap = true` in the `[tool]` table of `lighttool.toml` makes the plugin
+  emit `android:largeHeap="true"` on `<application>`. It defaults to false, and a non-boolean
+  value fails the build (`LightToolMetadata.validateLargeHeap`, `ManifestGenerator.kt`). Only use
+  it if the tool really holds big bitmaps or buffers.
+
+### Files Light's build server requires (SDK 0.2.4 docs)
+- `docs/repo/README.md` §Required files: the dashboard builder reads only `gradle.properties`
+  (its `sdkVersion` picks the builder image), `tool/lighttool.toml`, `tool/build.gradle.kts` and
+  `tool/src/main/`. Everything else is ignored and the tool is built against a pinned SDK, but
+  you still need the rest to build locally. Don't delete these when trimming a repo.
+
+### Images & video (new, SDK 0.2.6)
+- `lightContext.media` → `LightMedia` (`sdk/client/.../LightMedia.kt`). Read-only access to the
+  phone's photo/video library; no raw `MediaStore`/`ContentResolver` in the tool.
+- `loadImages(limit = 100)` / `loadVideos(limit = 100)` → `Library<Item.Image|Item.Video>`
+  (`items`, `truncated`). Each item has `id`, `name`, `sizeBytes`. **These two are plain
+  (non-`suspend`) blocking queries**, so call them off the main thread (e.g. `withContext(Dispatchers.IO)`).
+- `suspend decodeImage(item)` → `ImageBitmap?` (downsampled) for Compose `Image`;
+  `@Composable Video(item, modifier, scale)` plays a video in-frame;
+  `suspend readItem(item) { input -> … }` gives a raw `InputStream` that's only valid inside the
+  block. It returns null if the file has been removed.
+- Declare `android.permission.READ_MEDIA_IMAGES` and/or `READ_MEDIA_VIDEO` in `lighttool.toml`
+  (newly allow-listed) and request them at runtime. LightOS grants them by default
+  (`LightSdkServer` default grantable set). Docs: `sdk/client/README.md` §Images and video.
+
+### Contacts (new, SDK 0.2.7)
+- `lightContext.contacts` → `LightContacts` (`sdk/client/.../LightContacts.kt`). Read-only.
+- `suspend load(limit = 100)` → `Directory(contacts: List<Contact(id, name)>, truncated)`. A
+  negative `limit` returns all of them. `suspend loadDetails(id)` → `Details?` with `phones`,
+  `emails`, `addresses`, `websites`, `events` (each `List<LabeledValue(label, value)>`), `organization`, `note`.
+  Both run on `Dispatchers.IO` already.
+- Declare `android.permission.READ_CONTACTS` (newly allow-listed) and request it at runtime.
+  LightOS grants it by default. There's no write access and no way to dial from a tool yet (see Dialer).
+  Worked reference: `examples/ui-demo/.../UiDemoContactsScreen.kt`.
 
 ### Haptics
 - Two pieces: `LightVibrator` does the vibration — get it from the screen as
@@ -270,9 +362,13 @@ Use the `lightContext` wrapper instead of a raw Context.
 ### Local storage (all provided via `lightContext`)
 - Key/value: `lightContext.dataStore` (`DataStore<Preferences>`, androidx.datastore).
 - Structured/relational: Room via `lightContext.buildDatabase(MyDb::class.java, "name")`
-  — see `examples/authenticator/` for a working Room example.
+  — see `examples/authenticator/` for a working Room example. Since SDK 0.2.3 it takes an optional
+  third `configure` lambda on the Room builder, e.g. `{ addMigrations(M1_2) }`.
 - Files: `lightContext.filesDir`; share-to-LightOS via `lightContext.fileShare`
-  (`sdk/client/.../LightFileShare.kt`, backed by `files/shared`).
+  (`sdk/client/.../LightFileShare.kt`, backed by `files/shared`). Binary-safe methods landed in SDK
+  0.2.3: `readStream`, `writeBytes`, `writeStream`. Use these, not `write`, for binary data.
+  `writeStream` goes through a hidden temp file and an atomic move, so a failed write leaves the
+  old file intact and a backup never sees a half-written one.
   **Changed in SDK 0.1.2:** `fileShare.list()` now returns `List<LightFileShare.LightFile>`
   (`name`, `lastModified: Instant`, `isFile`) instead of `List<String>` — add `.map { it.name }`
   if you wanted names. The `getUri()` content authority also moved from
@@ -293,6 +389,11 @@ Use the `lightContext` wrapper instead of a raw Context.
 - SDK 0.2.0 UI additions: `LightText(strikethrough = true)` (combines with `underline`), and
   `LightTextField(labelModifier = …, underlineStyleOverrides = LightTextFieldUnderlineStyle(
   widthFraction, thickness, color))` — any `null` falls back to the SDK default.
+- SDK 0.2.3 UI: `LightText` gained `lineHeight`. `LightBarButton.Text`/`Icon`/`LightIcon`
+  gained `enabled` (default `true`); only `Text` visibly dims when disabled, so an icon button
+  stops responding but looks unchanged.
+- **`LightText(monospace = true)` no longer switches font** (on SDK main after the `v0.2.3` tag, commit `698a965`): it keeps the normal
+  typeface and enables tabular figures (`tnum`), so digits line up but letters are proportional.
 - **The dictation (voice) key is now hidden by default** (SDK 0.1.2) — the LP3 keyboard
   doesn't support it as of v0.0.19. `defaultKeyboardOptions()` sets `displayVoice = false`,
   and `rememberKeyboardOptions(allowDictationKey = true)` is the opt-in. Don't offer
@@ -306,13 +407,15 @@ Use the `lightContext` wrapper instead of a raw Context.
   Fix by pointing `JAVA_HOME` at a real 17, e.g.
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`
   (`brew install openjdk@17` if missing). Neither error means the sync or the code is broken.
-- Credentials: **none needed to build** (verified SDK 0.2.0). The SDK modules build from
-  source in this repo, and the LP3 keyboard resolves from public **JitPack**
-  (`com.github.lightphone:light-keyboard`, in `settings.gradle.kts`). `:tool:check`
-  passes with no `GITHUB_TOKEN` and `--refresh-dependencies`. `gpr.user`/`gpr.key`
-  (or `GITHUB_ACTOR`/`GITHUB_TOKEN`) are only read by the root `build.gradle.kts`
-  *publishing* config, which a tool never uses.
+- Credentials: **none needed to build** (verified SDK 0.2.0, re-checked SDK 0.2.7). The SDK
+  modules build from source in this repo, and `settings.gradle.kts` resolves dependencies from
+  Google, Maven Central and public **JitPack** (the LP3 keyboard, `com.github.lightphone:light-keyboard`).
+  `gpr.user`/`gpr.key` (or `GITHUB_ACTOR`/`GITHUB_TOKEN`) are only read by the root
+  `build.gradle.kts` *publishing* config, which a tool never uses.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
+  `/create-apk` does this as a phone build and saves a copy named
+  `<toolName>-<versionName>-<commit>.apk` (`-dirty-<time>` added for uncommitted work) in `.context/apk/` or `~/Downloads`. It asks
+  which one before it builds, and whether to build again after every commit in the session.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
@@ -321,7 +424,8 @@ Use the `lightContext` wrapper instead of a raw Context.
   use it as-is. To sideload to the LightOS emulator, run `./scripts/install-emulator.sh`:
   it swaps in `com.thelightphone.sdk.emulator`, runs `:tool:installDebug` with
   `-DlightSdk.allowAltServerPackage=true`, and always restores the toml.
-- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README): the
+- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README). Run
+  `/review-tool` first, which checks everything below. The
   repo must be public on GitHub and follow `TOOL_GUIDELINES.md` (open source, no ads, no
   tracking/analytics, no infinite feeds, Light design). On https://dashboard.thelightphone.com
   enable Settings → Account → Developer Account, then Manage Custom Tools → Submit New Tool,
@@ -331,7 +435,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
   design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
   Light-side infrastructure — nothing for a tool to call.
-- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.0 — don't count on it yet.**
+- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.3 — don't count on it yet.**
   (The supported route to a phone is now submitting via the dashboard, above.)
   The old blocker (no adb/USB path to the device) is still true, but the SDK now ships the
   device-side machinery for a different route: the **Tool Manager**, a local-WiFi web UI on
@@ -370,6 +474,19 @@ Use the `lightContext` wrapper instead of a raw Context.
     including newer versions of the sync skills themselves (template → tool).
 - The order is flexible: sdk → template → tool, or sdk → tool directly. Sync whichever
   source you need, whenever; the two commands don't depend on each other.
+- Open PRs with `/create-pr` (`.claude/commands/create-pr.md`). It runs `/code-review` first,
+  explains what it found in plain words, and lists options as text (recommended first) before
+  opening anything. Before the review it checks the version: a version that already shipped but
+  still says "unreleased" in `CHANGELOG.md` gets its date, and the branch's changes move to the
+  next version, with `versionName` and `versionCode` raised to match. It also tags each shipped
+  version's merge commit `<tool>-vX.Y.Z` (e.g. `driving-v0.2.0`; the prefix keeps it apart from
+  the SDK's `vX.Y.Z` tags) and asks before pushing the tags. The PR that ships a version starts
+  its title with it (`0.2.0: Departure board`); that prefix is how the next run knows it shipped,
+  so earlier PRs of a multi-PR milestone go without it.
+- Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
+  It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
+  `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It
+  changes nothing until you pick an option.
 - A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
   skills in the template propagates via `/sync-template`, but each repo's CI still needs
   its own secrets set once.
@@ -400,7 +517,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **`gh pr create` picking the wrong base repo.** With an `upstream` remote present, `gh`
     treats this repo as a fork and tries to open the PR against `lightphone/light-sdk`
     ("No commits between lightphone:main and …"). Always pass the repo and branch
-    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`.
+    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`. Take
+    `<me>/<my-repo>` from `git remote get-url origin`, not `gh repo view`: that uses the same
+    guess and can answer `lightphone/light-sdk`. `/create-pr`, `/sync-sdk` and
+    `/sync-template` all follow this rule, so fix it here first.
   - **`serverPackage` must be `com.lightos`** (SDK 0.2.0). The sync rewrites the template's
     `tool/lighttool.toml` to `com.lightos`, so an emulator build that used to "just work"
     now either fails (if you kept the emulator package) or silently can't reach the
@@ -418,20 +538,46 @@ Use the `lightContext` wrapper instead of a raw Context.
     `com.thelightphone.sdk.ui.LightQrCodeScanner` breaks (a compile error). If you set
     `formats` to non-QR codes, also pass `onScannedBarcode`. Otherwise those scans are
     dropped without any error.
-  - **Template README conflicts every time upstream edits its README.** Keep ours
-    (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
-    conflicts when both sides append at the end — keep both blocks.
-  - **A squashed sync makes every SDK file "yours".** If a PR that pulled in SDK code was
-    squash-merged, git loses the link to upstream history, so the next sync reports
-    conflicts in SDK files you never touched. Worse, some files *auto-merge* with the
-    same change applied twice (e.g. duplicate declarations in `LightServiceMethod.kt`,
-    which only shows up as a compile error). Fix: if your `sdk/` is an unmodified older
-    upstream copy, take the incoming side, then `git diff HEAD template/main -- . ':!tool'
-    ':!README.md' ':!CLAUDE.md'` must be empty. Merge sync PRs with a merge commit,
-    never squash, so this doesn't recur.
+  - **Monospace text changed** (after the `v0.2.3` tag): `LightText(monospace = true)` no longer uses a
+    monospace font, only tabular digits. It compiles fine, so `check` won't catch it. Any layout
+    relying on letters lining up (ASCII tables, codes) needs another look on the emulator.
+  - **SDK release workflows come along with the sync** (SDK 0.2.4): `.github/workflows/release.yml`
+    and `release-preview.yml` (plus `.github/scripts/`) are Light's auto-release machinery. They
+    have no repo guard, so in a tool repo `release.yml` runs on pushes to `main` that touch
+    `tool/**`, `gradle.properties` and similar paths, then fails for lack of
+    `RELEASE_APP_*` secrets. This is a red ❌, not a broken build. Delete those two workflows in
+    a tool repo if the noise bothers you (a later sync may bring them back). `pr-check.yml`
+    also gained a "Release script tests" step.
+  - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
+    hides previous/next from external controllers. This is a silent behavior change too.
+  - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
+    `onClick`, and `LightText` gained `lineHeight` before `color`. Named arguments and trailing
+    lambdas are fine; positional calls get a compile error, so `check` catches them.
+  - **Squash-merged sync PRs make the next sync conflict.** A squash merge copies the SDK
+    changes into `main` without the upstream history, so the next `/sync-sdk` replays them and
+    conflicts wherever upstream later touched the same lines (`gradle.properties` `sdkVersion`,
+    `LightActivity.kt`, `sdk/client/README.md` in the Nov-2026 sync). For SDK files, take
+    upstream's side (`git checkout --theirs <file>`) and keep ours for README.md. **Merge sync PRs
+    with a merge commit, not "Squash and merge"**, so this doesn't repeat. Better still, set the
+    repo to merge commits only so GitHub refuses a squash (see "Merge commits only"). Conductor's
+    Merge button squashes. The same goes for `/sync-template`: in Meditate's Nov-2026 template
+    sync, the squashed PR #3 made 49 files conflict, almost all untouched scaffolding. Check first
+    that your shared files are an unmodified older template copy
+    (`git diff <last synced template sha> HEAD -- . ':!tool' ':!README.md' ':!CLAUDE.md'` shows
+    only your own additions), take the incoming side, then
+    `git diff template/main -- . ':!tool' ':!README.md' ':!CLAUDE.md' ':!CHANGELOG.md' ':!product'`
+    must show only files that are yours. Some files can also *auto-merge* with the same change
+    applied twice (e.g. duplicate declarations in `LightServiceMethod.kt`, which only shows up as
+    a compile error).
   - **Emulator `serverPackage` needs the flag in CI too.** Keeping
     `serverPackage = "com.thelightphone.sdk.emulator"` means `.github/workflows/pr-check.yml`
     must pass `-DlightSdk.allowAltServerPackage=true`, otherwise the PR check fails.
+  - **Reserved tool-id warning** (SDK 0.2.5): the sync renamed the template id to
+    `com.example.mytool`. If your tool still uses `com.thelightphone.*` / `*.lightphone.*`, the
+    build warns, and the dashboard and build server reject it. Rename before registering.
+  - **Template README conflicts every time upstream edits its README.** Keep ours
+    (`git checkout --ours README.md`) after reading what they added. `.gitignore` also
+    conflicts when both sides append at the end — keep both blocks.
   - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
     LightOS emulator — a green `check` proves it builds, not that it runs.
 
@@ -445,9 +591,90 @@ Use the `lightContext` wrapper instead of a raw Context.
   (The sync commands in `.claude/commands/` still describe the old secrets; that note
   is out of date.)
 
+## Merge commits only (one-time setup per repo)
+- Every tool repo syncs from Light's SDK (`/sync-sdk`) and from this template (`/sync-template`).
+  Those syncs only work while `main` keeps the SDK's and template's history, and **"Squash and
+  merge" throws that history away**, so the next sync conflicts (see "Squash-merged sync PRs" under
+  "Known post-sync gotchas"). So every PR into `main` is merged with **"Create a merge commit"**,
+  sync PR or not.
+- **Make GitHub enforce it**: allow only merge commits in the repo, so a squash can't happen by
+  accident: `gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`
+  (or Settings > General > Pull Requests on GitHub). Check with
+  `gh api repos/<owner>/<repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`.
+- **Like the CI secrets, this is a GitHub setting, not part of git**: it never travels through
+  "Use this template", a clone or a sync. Every new repo starts allowing all three and needs it set
+  once (step 1 of "Starting a new tool" below).
+- **Conductor's Merge button squashes** (its tooltip says "Squash and merge"), and it has no
+  setting to change that. In a repo set to merge commits only, GitHub refuses the squash. Merge on
+  GitHub with "Create a merge commit" instead. `elwindewitte`'s `lightos-*` repos were all set to
+  merge commits only on 2026-11-17.
+
 ## Starting a new tool from this template
-1. Rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package and gut
-   the placeholder screens.
-2. Set `id`, `label`, and `permissions` in `tool/lighttool.toml`.
-3. Rewrite the "What this is" section above with your tool's real scope.
-4. Build the dev loop on the emulator (`docs/system_app/`), not real hardware.
+Every tool starts with a **milestone 0: plan** PR and no code, with its docs in the same
+shape as `elwindewitte/lightos-transit`. The blanks are already at their final paths. Fill in
+every `<placeholder>` and delete the `<!-- hints -->`:
+- `README.md` — what the tool does, features, status, build, license. Delete the template
+  note at the top.
+- `CHANGELOG.md` — New / Improved / Fixed per version.
+- `product/SPEC.md` (screens, for design), `ARCHITECTURE.md` (how it's built, risks),
+  `DECISIONS.md` (D-numbered: chosen, why, catch, rejected), `ROADMAP.md` (milestone N ships
+  as `0.N.0`; the last milestone is daily use, then 1.0.0).
+- The "What this is" section at the top of this file, replaced with the blank below.
+
+These files are the tool's own from then on. `/sync-template` always keeps the tool's
+versions of them. When the template changes their *format*, it shows what changed and asks
+whether to bring the tool's docs up to date. It never overwrites them.
+
+Then:
+1. Create the repo private from this template (`gh repo create <me>/lightos-<tool> --private
+   --template elwindewitte/lightos-tool`). Don't clone it into `~/conductor/repos/`; that folder
+   is Conductor's. Add the repo to Conductor and work in its workspace. Set it to merge commits
+   only straight away (`gh api -X PATCH repos/<me>/lightos-<tool> -F allow_merge_commit=true -F
+   allow_squash_merge=false -F allow_rebase_merge=false`, see "Merge commits only"), and set its CI
+   secrets (see "CI / GitHub Actions secrets").
+2. Set `id` to `io.github.<username>.<toolname>` (the convention, see "Where the tool code goes"), `label`, and `versionName = "0.0.1"` in
+   `tool/lighttool.toml`. Add permissions and capabilities in milestone 1, when the code needs them.
+3. In milestone 1, rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package
+   and gut the placeholder screens.
+4. Build the dev loop on the emulator (`docs/system_app/`), then check on the phone.
+
+### Blank "What this is" section
+Replace the title and "What this is" section at the top of this file with this:
+
+````markdown
+## What this is
+**<Tool name>** is <what it is, in one sentence> for the Light Phone III. It is built on the
+Light SDK (a fork of `lightphone/light-sdk`, via the `elwindewitte/lightos-tool` template).
+<Where its data comes from, and what it does *not* need: keys, accounts, a server.>
+
+**Its one job:** <one sentence>.
+
+**In v1:** <everything 1.0 will do, as one comma-separated sentence or two>.
+
+**Explicitly out of v1:** <what it won't do, and where the reason lives, e.g. DECISIONS D1>.
+Ask before adding anything beyond this scope.
+
+**Status:** milestone <N> (<name>) (`product/ROADMAP.md`). The tool lives in
+`tool/src/main/kotlin/io/github/elwindewitte/<tool>/` (id `io.github.elwindewitte.<tool>`).
+<What's built so far, in a sentence or two. Update at the end of every milestone.>
+
+<!-- Optional: **Testing on the emulator** (things that cost time once) — add a bullet for
+every emulator trick or trap you hit, so the next session doesn't hit it again. -->
+
+**Read these before building** (they are the source of truth for the product):
+- `product/SPEC.md` — screens, flows and the visual language (for design).
+- `product/ARCHITECTURE.md` — <data sources, storage, the SDK pieces used>, open risks.
+- `product/ROADMAP.md` — milestones.
+- `CHANGELOG.md` — what is new, improved and fixed per version. Add a line for every
+  user-visible change, under the unreleased version.
+- **Versions.** Until 1.0.0, every milestone is its own version: milestone N ships as
+  `0.N.0`. When a milestone starts, bump `versionName` to the next minor version and
+  `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
+  the top of `CHANGELOG.md`. Date it with the day (UTC) the PR that ships it is merged, and start that PR's title with
+  the version (`0.2.0: …`); if the date is missed,
+  `/create-pr` dates it on the next PR and opens the next version. Anything shipped between
+  milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
+  features in it. From 1.0.0 on, plain semver. `versionCode` must rise with every build, never repeat.
+- `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue
+  a decision there without new facts; update the log if one changes.
+````
