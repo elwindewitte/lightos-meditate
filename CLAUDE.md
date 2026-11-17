@@ -403,7 +403,7 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
   `/create-apk` does this as a phone build and saves a copy named
   `<toolName>-<versionName>-<commit>[-dirty].apk` in `.context/apk/` or `~/Downloads`. It asks
-  which one before it builds.
+  which one before it builds, and whether to build again after every commit in the session.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so

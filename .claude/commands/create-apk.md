@@ -1,5 +1,5 @@
 ---
-description: Build the tool's APK (finished or work in progress) and save it as [toolName]-[version]-[commit].apk in .context/apk or ~/Downloads
+description: Build the tool's APK (finished or work in progress) as [toolName]-[version]-[commit].apk in .context/apk or ~/Downloads, optionally after every commit in this session
 ---
 
 Build an APK of this tool and give it a clear name. It may be a finished milestone or work in
@@ -7,13 +7,16 @@ progress. Either way it gets the same name format and the same steps.
 
 ## 1. Ask first, before anything else
 
-Before reading files, running git or starting Gradle, ask me **one** quick question with
-`AskUserQuestion`:
+If auto-build is already on in this session (see "Auto-build after each commit" below), skip
+the question and reuse the folder I picked then. Otherwise, before reading files, running git
+or starting Gradle, ask me with **one** `AskUserQuestion` call holding two questions:
 
-- Question: "Where should the APK go?"
-- Options:
-  - `.context/apk` — "In this worktree's .context/apk folder (gitignored)"
-  - `~/Downloads` — "In my Downloads folder"
+1. "Where should the APK go?"
+   - `.context/apk`: "In this worktree's .context/apk folder (gitignored)"
+   - `~/Downloads`: "In my Downloads folder"
+2. "Build a new APK after every commit in this session?"
+   - `No, just this once`
+   - `Yes, after every commit`
 
 Wait for the answer. Don't ask anything else. The rest runs without stopping.
 
@@ -67,4 +70,19 @@ Tell me, briefly:
 - the full path of the APK, and its size;
 - that it's a **debug** build for the **phone** (`serverPackage = com.lightos`);
 - if the name has `-dirty`: that it includes uncommitted changes;
-- any `serverPackage` warning from step 2.
+- any `serverPackage` warning from step 2;
+- whether auto-build is on for this session.
+
+## Auto-build after each commit
+
+If I answered `Yes, after every commit`, auto-build is on for the rest of this session (this
+conversation in this worktree). From then on:
+
+- Every time **you** create a commit, run steps 2–5 straight after it without asking, into the
+  folder I picked. The tree is usually clean right after a commit, so the name normally has no
+  `-dirty`. Keep the report to one line: the path, or the error if the build failed.
+- A failed auto-build doesn't undo or block the commit. Report it and carry on.
+- It only follows commits you make. Commits I make myself in a terminal aren't seen. Running
+  `/create-apk` again builds right away with the same folder.
+- If I say "stop building APKs" (or similar), or run `/create-apk off`, turn it off and confirm.
+  It also ends when the session ends. A new session asks again.
