@@ -25,11 +25,12 @@ and keep it short. Follow these steps in order.
      there's no `CHANGELOG.md`, or if it still has the template's `<Tool name>` placeholder.
      - Read the top `## X.Y.Z — …` heading in `origin/main`'s `CHANGELOG.md`
        (`git show origin/main:CHANGELOG.md`). Skip the example inside the `<!-- -->` comment.
-       If it says "unreleased", find out whether X.Y.Z has already shipped: a tag `vX.Y.Z`,
-       or a merged PR with X.Y.Z in its title
+       If it says "unreleased", find out whether X.Y.Z has already shipped: a merged PR with
+       X.Y.Z in its title
        (`gh pr list --repo <owner>/<repo> --state merged --search "X.Y.Z in:title" --json number,title,mergedAt`,
        with `<owner>/<repo>` from `git remote get-url origin`, as in step 6). Match the
-       version exactly, so `0.2.1` doesn't match `0.2.10`. If it shipped, replace
+       version exactly, so `0.2.1` doesn't match `0.2.10`. Don't go by git tags: a tool repo
+       also carries the SDK's release tags (`v0.2.0` …) from `upstream`, in the same format. If it shipped, replace
        "unreleased" with the day it shipped (`YYYY-MM-DD`, local time). Do the same for
        any older "unreleased" headings that shipped too.
      - Then make sure this branch's changes sit under a version that hasn't shipped. If the
