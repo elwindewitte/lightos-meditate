@@ -21,8 +21,9 @@ expands and contracts with your breath.
 - **No permissions, no network, no accounts.** All sounds come bundled with the tool.
 
 ## Status
-Meditate is feature-complete for version 1.0, which is being prepared for the Light Tool
-Library. See [`CHANGELOG.md`](CHANGELOG.md) for what's in each version and
+Meditate is in development, at version 0.3 (getting ready for the Light Tool Library).
+Version 1.0 will be the first complete release, after a few weeks of daily use on a phone.
+See [`CHANGELOG.md`](CHANGELOG.md) for what's in each version and
 [`product/ROADMAP.md`](product/ROADMAP.md) for what's next.
 
 ## Build

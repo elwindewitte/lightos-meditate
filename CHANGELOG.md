@@ -19,22 +19,53 @@ when its PR is merged. Write for the user: what they'll notice, not which file c
 - **<Summary>.** <What was wrong, and what happens now.>
 -->
 
-## 1.0.0 — unreleased
+## 0.3.0 — unreleased
 
-The first release.
+Milestone 3: ready for the Light Tool Library.
+
+### Improved
+- **A simpler setup screen.** The title bar is gone, so the settings sit higher, and each
+  value says what it sets ("10 min session", "5 min chimes", "4 sec breaths") instead of
+  needing a label.
+- **The session shows its mode.** The top bar during a session reads "Focus" or "Breathe".
+- **A new tool id**, `io.github.elwindewitte.meditate`, ready for the Tool Library. An older
+  test install shows up as a separate tool; remove it by hand.
+
+## 0.2.0 — 2026-10-20
+
+Milestone 2: recorded bells and vibration.
+
+### New
+- **Recorded bells and breath cues.** A low bell at the start, a high bell at each
+  interval, a triple bell at the end, and an "in" and "out" sound at the start of each
+  breath. Breath cues play from the very first breath.
+- **Bells you can feel.** Each bell vibrates with its strikes, following your LightOS
+  haptics setting.
+- **Keeps time with the screen off.** Bells still ring on time after the phone sleeps.
+- **A "Session complete" page** when the time is up. Close it, or leave the tool, to get
+  back to the settings.
+
+### Improved
+- **The Focus ring marks the bells.** A small gap in the ring shows the start bell and each
+  interval bell; the ring reaches a gap just as that bell rings.
+- **The screen stays on** from the start bell until the end bell has rung out.
+
+### Fixed
+- **Interval bells no longer ring in Breathe mode.** An interval saved in Focus mode used
+  to carry over into Breathe sessions.
+
+## 0.1.0 — 2026-07-17
+
+Milestone 1: the timer and the breathing guide. The first version.
 
 ### New
 - **Two modes.** Focus is a silent timer marked by bells. Breathe is guided box breathing:
   in, hold, out, hold.
-- **Session length** from 3 to 60 minutes (3, 5, 10, 15, 20, 30, 45 or 60).
-- **Interval bells** in Focus mode, every 1, 2, 5 or 10 minutes, or off.
-- **Breath pace** in Breathe mode, from 2 to 6 seconds per phase, with optional sound cues
-  at the start of each in and out breath.
+- **Session length** from 3 to 60 minutes, **interval bells** in Focus (every 1, 2, 5 or
+  10 minutes, or off), and **breath pace** from 2 to 6 seconds in Breathe, with optional
+  breath cues.
 - **A ring that shows the session.** In Breathe mode it expands and contracts with your
-  breath. In Focus mode it counts down the time left, with a small gap for each bell.
-- **Recorded start, interval and end bells**, with a matching vibration so you can feel
-  them with the screen off. The vibration follows your LightOS haptics setting.
-- **Keeps time with the screen off.** Bells still ring on time after the phone sleeps.
-- **A "Session complete" page** when the time is up. Close it, or leave the tool, to get
-  back to the settings.
+  breath. In Focus mode it counts down the time left, with the time and the bells still to
+  come inside it.
+- **Bells and cues** as simple generated tones.
 - **Remembers your settings** between sessions.

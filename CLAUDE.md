@@ -18,7 +18,7 @@ between sessions.
 guided talks or music; accounts, sync or any network use; extra permissions (DECISIONS D1).
 Ask before adding anything beyond this scope.
 
-**Status:** milestone 3 (Tool Library submission) (`product/ROADMAP.md`), version 1.0.0,
+**Status:** milestone 3 (Ready for the Tool Library) (`product/ROADMAP.md`), version 0.3.0,
 not yet released. The tool lives in `tool/src/main/kotlin/com/thelightphone/meditate/` (the
 Kotlin package predates the id convention and is independent of the id,
 `io.github.elwindewitte.meditate`). Sounds are bundled under `tool/src/main/assets/sounds/`.
@@ -36,13 +36,15 @@ emulator.
 - `product/ROADMAP.md` — milestones.
 - `CHANGELOG.md` — what is new, improved and fixed per version. Add a line for every
   user-visible change, under the unreleased version.
-- **Versions.** Meditate went straight to 1.0.0 (DECISIONS D2), so it follows plain semver:
-  fixes are `1.0.x`, new features `1.x.0`. Open a `## X.Y.Z — unreleased` section at the
-  top of `CHANGELOG.md` when work on a version starts, and raise `versionName` and
-  `versionCode` (by one) in `tool/lighttool.toml` to match. Date it with the day (UTC) the PR
-  that ships it is merged, and start that PR's title with the version (`1.0.1: …`); if the
-  date is missed, `/create-pr` dates it on the next PR and opens the next version. Shipped
-  versions are tagged `meditate-vX.Y.Z`. `versionCode` must rise with every build, never repeat.
+- **Versions.** Until 1.0.0, every milestone is its own version: milestone N ships as
+  `0.N.0` (DECISIONS D2). When a milestone starts, bump `versionName` to the next minor version and
+  `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
+  the top of `CHANGELOG.md`. Date it with the day (UTC) the PR that ships it is merged, and start that PR's title with
+  the version (`0.3.0: …`); if the date is missed,
+  `/create-pr` dates it on the next PR and opens the next version. Anything shipped between
+  milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
+  features in it. From 1.0.0 on, plain semver. Shipped versions are tagged `meditate-vX.Y.Z`.
+  `versionCode` must rise with every build, never repeat.
 - `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue
   a decision there without new facts; update the log if one changes.
 - **PRs:** open them with `/create-pr`, and merge them on GitHub with **"Create a merge

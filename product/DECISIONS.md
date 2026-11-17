@@ -2,7 +2,7 @@
 
 Each decision has what we chose, why, and what we rejected. Don't reopen one without new
 facts. If it changes, edit the entry and add the date and reason. These were written down
-on 2026-11-17 from the decisions made while building 1.0.0 (PRs #1–#6, July–October 2026).
+on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6, July–October 2026).
 
 ## D1 — Scope: two modes, presets only, nothing between sessions
 - **Chosen:** Focus and Breathe, settings from preset lists, no record of past sessions.
@@ -16,10 +16,18 @@ on 2026-11-17 from the decisions made while building 1.0.0 (PRs #1–#6, July–
   - **Reminders:** notifications to pull the user back, out of v1.
 
 ## D2 — Versions
-- **Chosen:** Meditate went straight to 1.0.0 before the template's milestone-per-minor
-  convention existed, so 1.0.0 is its first release. From 1.0.0 on, plain semver: fixes are
-  `1.0.x`, new features `1.x.0`. `versionCode` rises with every build, never repeats.
-- **Why:** 1.0.0 is already feature-complete; renumbering it to 0.N.0 would only confuse.
+- **Chosen:** until 1.0.0, milestone N ships as `0.N.0`, with `0.N.x` patches between
+  milestones. 1.0.0 is the MVP: the daily-use milestone done, no new features in it. From 1.0.0
+  on, plain semver. `versionCode` rises with every build, never repeats.
+- **Why:** every milestone is a version you can install and point at. Meditate isn't done
+  until it has been used daily on a real phone, so it isn't 1.0 yet.
+- **History** (2026-11-17): `versionName` used to read `1.0.0`, but that was the template's
+  placeholder (`"1.0"` in PR #1), never a release. Versions were assigned afterwards from the
+  PRs: 0.1.0 = PR #1, 0.2.0 = PR #4 (PR #3 was a template sync with nothing for the user),
+  and 0.3.0 = PRs #5 and #6 onwards. Nothing had been built for anyone yet, so moving
+  `versionName` down breaks nothing; `versionCode` went from 1 to 2.
+- **Rejected:**
+  - **Keep 1.0.0:** it claims a finished, daily-tested tool that Meditate isn't yet.
 
 ## D3 — One audio player for every sound
 - **Chosen:** a single SDK `LightAudioPlayer` plays bells, cues and silence in turn.

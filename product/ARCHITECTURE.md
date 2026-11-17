@@ -1,8 +1,8 @@
 # Meditate — architecture
 
 How the tool works, for whoever builds on it. Product behaviour is in `SPEC.md`; reasons
-for each choice are in `DECISIONS.md`. Everything here describes the code as built for
-1.0.0; items marked **Verify** have only been tried on the emulator.
+for each choice are in `DECISIONS.md`. Everything here describes the code as of
+0.3.0; items marked **Verify** have only been tried on the emulator.
 
 ## Overview
 ```
