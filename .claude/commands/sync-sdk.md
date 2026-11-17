@@ -105,7 +105,9 @@ Follow these steps in order and do not skip the safety checks.
      Left to itself, `gh` sees the `upstream` remote, decides this is a fork of the
      SDK, and tries to open the PR against `lightphone/light-sdk` — which fails with
      "No commits between lightphone:main and …". That error is the wrong-repo guess,
-     not a problem with my branch.
+     not a problem with my branch. Take `<me>/<my-repo>` from
+     `git remote get-url origin`, not `gh repo view` — that makes the same wrong guess.
+     (Shared rule: "`gh pr create` picking the wrong base repo" in CLAUDE.md.)
    - Put the technical summary from step 4 in the PR body, so the PR explains itself
      later. Include the exact commit the sync reached — "Merges `upstream/main` up to
      `<short sha>`" (`git rev-parse --short upstream/main`) — so "what version is on

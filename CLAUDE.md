@@ -460,6 +460,9 @@ Use the `lightContext` wrapper instead of a raw Context.
     including newer versions of the sync skills themselves (template → tool).
 - The order is flexible: sdk → template → tool, or sdk → tool directly. Sync whichever
   source you need, whenever; the two commands don't depend on each other.
+- Open PRs with `/create-pr` (`.claude/commands/create-pr.md`). It runs `/code-review` first,
+  explains what it found in plain words, and lists options as text (recommended first) before
+  opening anything.
 - A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
   skills in the template propagates via `/sync-template`, but each repo's CI still needs
   its own secrets set once.
@@ -490,7 +493,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **`gh pr create` picking the wrong base repo.** With an `upstream` remote present, `gh`
     treats this repo as a fork and tries to open the PR against `lightphone/light-sdk`
     ("No commits between lightphone:main and …"). Always pass the repo and branch
-    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`.
+    explicitly: `gh pr create --repo <me>/<my-repo> --base main --head <branch>`. Take
+    `<me>/<my-repo>` from `git remote get-url origin`, not `gh repo view`: that uses the same
+    guess and can answer `lightphone/light-sdk`. `/create-pr`, `/sync-sdk` and
+    `/sync-template` all follow this rule, so fix it here first.
   - **`serverPackage` must be `com.lightos`** (SDK 0.2.0). The sync rewrites the template's
     `tool/lighttool.toml` to `com.lightos`, so an emulator build that used to "just work"
     now either fails (if you kept the emulator package) or silently can't reach the

@@ -154,6 +154,9 @@ Follow these steps in order and do not skip the safety checks.
      is a fork of it, and try to open the PR against *that* repo — which fails with
      "No commits between …". That error is the wrong-repo guess, not a problem with my
      branch.
+     Take `<me>/<my-repo>` from `git remote get-url origin`, not `gh repo view` — that
+     makes the same wrong guess. (Shared rule: "`gh pr create` picking the wrong base
+     repo" in CLAUDE.md.)
    - Put the technical summary from step 4 in the PR body, so the PR explains itself
      later. Include the exact commit the sync reached — "Merges `template/main` up to
      `<short sha>`" (`git rev-parse --short template/main`) — so "what version is on
