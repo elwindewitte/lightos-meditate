@@ -1,11 +1,8 @@
 # Meditate
 
-Meditate gives you a timed, distraction-free sit. Choose Focus for silent meditation
-marked by bells, or Breathe for guided box breathing with a ring that expands and
-contracts with your breath.
-
-A tool for the Light Phone III, built on the Light SDK
-(https://github.com/lightphone/light-sdk).
+Meditate gives you a timed, distraction-free sit on the Light Phone III. Choose Focus for
+silent meditation marked by bells, or Breathe for guided box breathing with a ring that
+expands and contracts with your breath.
 
 ## Features
 - **Two modes.** Focus is a silent timer marked by bells. Breathe is guided box breathing:
@@ -23,10 +20,21 @@ A tool for the Light Phone III, built on the Light SDK
 - **Remembers your settings** between sessions.
 - **No permissions, no network, no accounts.** All sounds come bundled with the tool.
 
-## Building
-Build and SDK notes live in [CLAUDE.md](CLAUDE.md). In short: build with
-`./gradlew :tool:assembleDebug`, validate with `./gradlew check`, and test on the
-LightOS emulator.
+## Status
+Meditate is feature-complete for version 1.0, which is being prepared for the Light Tool
+Library. See [`CHANGELOG.md`](CHANGELOG.md) for what's in each version and
+[`product/ROADMAP.md`](product/ROADMAP.md) for what's next.
+
+## Build
+Meditate is built on the [Light SDK](https://github.com/lightphone/light-sdk). You need JDK 17.
+
+```sh
+./gradlew :tool:assembleDebug
+```
+
+To run it on the LightOS emulator, use `./scripts/install-emulator.sh` (see
+[`docs/system_app/`](docs/system_app/) for setting up the emulator). Build and SDK notes
+live in [`CLAUDE.md`](CLAUDE.md).
 
 ## License
-See [LICENSE](LICENSE).
+See [`LICENSE`](LICENSE).

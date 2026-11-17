@@ -1,23 +1,52 @@
 # CLAUDE.md — Meditate
 
-## What this tool is (and is not)
-Meditate gives you a timed, distraction-free sit. Choose Focus for silent meditation
-marked by bells, or Breathe for guided box breathing with a ring that expands and
-contracts with your breath.
+## What this is
+**Meditate** is a meditation timer and box-breathing guide for the Light Phone III. It is
+built on the Light SDK (a fork of `lightphone/light-sdk`, via the `elwindewitte/lightos-tool`
+template). It is fully local: all sounds are bundled, and it needs no keys, accounts, server,
+network or permissions.
 
-In scope (v1): two modes (Focus, Breathe); a session length from preset options;
-interval bells in Focus; breath pace and optional breath cues in Breathe; recorded
-start/interval/end bells with matching vibration (following the user's LightOS haptics
-setting); a ring showing the breath or the time left; bells that stay on time with the
-screen off; settings remembered between sessions.
+**Its one job:** a timed, distraction-free sit.
 
-Out of scope (v1): session history, streaks or stats; reminders or notifications;
-guided talks or music; accounts, sync or any network use; extra permissions.
-If unsure whether something is in scope, ask — do not add features.
+**In v1:** two modes (Focus, Breathe); a session length from preset options; interval bells
+in Focus; breath pace and optional breath cues in Breathe; recorded start/interval/end bells
+with matching vibration (following the user's LightOS haptics setting); a ring showing the
+breath or the time left; bells that stay on time with the screen off; settings remembered
+between sessions.
 
-Code lives in `tool/src/main/kotlin/com/thelightphone/meditate/` (the Kotlin package
-name is independent of the tool id, `io.github.elwindewitte.meditate`). Sounds are
-bundled under `tool/src/main/assets/sounds/`.
+**Explicitly out of v1:** session history, streaks or stats; reminders or notifications;
+guided talks or music; accounts, sync or any network use; extra permissions (DECISIONS D1).
+Ask before adding anything beyond this scope.
+
+**Status:** milestone 3 (Tool Library submission) (`product/ROADMAP.md`), version 1.0.0,
+not yet released. The tool lives in `tool/src/main/kotlin/com/thelightphone/meditate/` (the
+Kotlin package predates the id convention and is independent of the id,
+`io.github.elwindewitte.meditate`). Sounds are bundled under `tool/src/main/assets/sounds/`.
+Both modes, recorded bells, vibration and the completion page are built and checked on the
+emulator.
+
+**Testing on the emulator** (things that cost time once):
+- Install with `./scripts/install-emulator.sh`, never a plain `:tool:installDebug`: the
+  committed `serverPackage = "com.lightos"` can't reach the emulator's LightOS.
+
+**Read these before building** (they are the source of truth for the product):
+- `product/SPEC.md` — screens, flows and the visual language (for design).
+- `product/ARCHITECTURE.md` — the session clock, the one audio player, the silent bed,
+  storage, open risks.
+- `product/ROADMAP.md` — milestones.
+- `CHANGELOG.md` — what is new, improved and fixed per version. Add a line for every
+  user-visible change, under the unreleased version.
+- **Versions.** Meditate went straight to 1.0.0 (DECISIONS D2), so it follows plain semver:
+  fixes are `1.0.x`, new features `1.x.0`. Open a `## X.Y.Z — unreleased` section at the
+  top of `CHANGELOG.md` when work on a version starts, and raise `versionName` and
+  `versionCode` (by one) in `tool/lighttool.toml` to match. Date it with the day (UTC) the PR
+  that ships it is merged, and start that PR's title with the version (`1.0.1: …`); if the
+  date is missed, `/create-pr` dates it on the next PR and opens the next version. Shipped
+  versions are tagged `meditate-vX.Y.Z`. `versionCode` must rise with every build, never repeat.
+- `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue
+  a decision there without new facts; update the log if one changes.
+- **PRs:** open them with `/create-pr`, and merge them on GitHub with **"Create a merge
+  commit"** (see "Merge commits only"; this repo is set to allow nothing else).
 
 ## Design constraints (the Light ethos — non-negotiable for any Light tool)
 - The display renders black & white. Design for high contrast; never rely on color.
@@ -590,6 +619,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   **401 Unauthorized** in CI now points at a real dependency problem, not missing setup.
   (The sync commands in `.claude/commands/` still describe the old secrets; that note
   is out of date.)
+- Light's SDK release workflows (`release.yml`, `release-preview.yml`) are deleted in this
+  repo; they only fail in a tool repo (see "SDK release workflows" under the gotchas). A
+  sync may bring them back; delete them again. `.github/scripts/` stays, because
+  `pr-check.yml`'s "Release script tests" step runs its tests.
 
 ## Merge commits only (one-time setup per repo)
 - Every tool repo syncs from Light's SDK (`/sync-sdk`) and from this template (`/sync-template`).
