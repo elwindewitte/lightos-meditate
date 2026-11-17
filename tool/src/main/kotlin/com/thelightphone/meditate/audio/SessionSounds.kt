@@ -6,12 +6,14 @@ import com.thelightphone.sdk.LightVibrator
 import com.thelightphone.sdk.VibrationAmplitude
 import com.thelightphone.sdk.audio.LightAudio
 import com.thelightphone.sdk.audio.LightAudioItem
+import com.thelightphone.sdk.audio.LightAudioPlayer
 import com.thelightphone.sdk.audio.LightAudioSource
 import com.thelightphone.sdk.audio.LightMediaMetadata
 import com.thelightphone.sdk.audio.LightPlayerSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -121,14 +123,22 @@ class SessionSounds(
     }
 
     /**
-     * Suspends until the sound that is playing now has finished — or, if it never
-     * starts (e.g. audio focus was refused), until a short grace period passes.
+     * Suspends until the sound that is playing now has played to its end — or, if it
+     * never starts (e.g. audio focus was refused), until a short grace period passes.
+     *
+     * "Not playing" alone isn't the end: the player also stops briefly while it loads a
+     * new sound, and [LightAudioPlayer.isPlaying] can still hold the previous sound's
+     * state. So the end is "not playing, with the position at the end of a known length".
      */
     suspend fun awaitQuiet(maxMs: Long) {
         if (released) return
         withTimeoutOrNull(maxMs) {
             val started = withTimeoutOrNull(START_GRACE_MS) { player.isPlaying.first { it } }
-            if (started != null) player.isPlaying.first { !it }
+            if (started != null) {
+                combine(player.isPlaying, player.positionMs, player.durationMs) { playing, position, duration ->
+                    !playing && duration > 0L && position >= duration - END_SLACK_MS
+                }.first { it }
+            }
         }
     }
 
@@ -158,6 +168,8 @@ class SessionSounds(
     private companion object {
         const val SILENCE_MS = 60_000L // length of sounds/silence.m4a
         const val START_GRACE_MS = 3_000L
+        // How near its end a stopped sound counts as finished.
+        const val END_SLACK_MS = 500L
         // Measured on the emulator: the player reports playing ~65-90 ms after play().
         const val AUDIO_START_LAG_MS = 90L
         val SILENCE = LightAudioItem(

@@ -4,8 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightViewModel
-import com.thelightphone.sdk.SimpleLightScreen
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,10 +20,16 @@ class ConfigViewModel(
     /** The latest settings — used when starting a session. */
     val current: MeditationSettings get() = _settings.value
 
-    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
-        super.onScreenShow(screen)
-        viewModelScope.launch(Dispatchers.IO) {
-            _settings.value = dataStore.loadSettings()
+    // Whether the user has changed a setting since this view model was made.
+    private var edited = false
+
+    // Load once: this view model lives as long as the setup screen, and every change
+    // after that is already in _settings. A load that finishes after the user's first
+    // tap is dropped rather than undoing the tap.
+    init {
+        viewModelScope.launch {
+            val saved = dataStore.loadSettings()
+            if (!edited) _settings.value = saved
         }
     }
 
@@ -50,8 +54,11 @@ class ConfigViewModel(
         current.copy(breathCues = !current.breathCues),
     )
 
+    // Saved on the main thread so the saves reach DataStore in tap order (DataStore does
+    // its own file work off the main thread).
     private fun apply(new: MeditationSettings) {
+        edited = true
         _settings.value = new
-        viewModelScope.launch(Dispatchers.IO) { dataStore.saveSettings(new) }
+        viewModelScope.launch { dataStore.saveSettings(new) }
     }
 }

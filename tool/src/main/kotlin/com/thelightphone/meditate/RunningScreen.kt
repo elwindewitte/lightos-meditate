@@ -36,10 +36,17 @@ class RunningScreen(
     override fun createViewModel(): RunningViewModel = RunningViewModel(settings, audio, vibrator)
 
     // Once a finished session has been left, coming back starts at the setup screen.
+    // The pop waits for the end bell to ring out, since popping releases the player.
     // (A session still running when the tool is left keeps going.)
     override fun onAppPause() {
         super.onAppPause()
-        if (viewModel.ui.value.finished) goBack()
+        if (viewModel.ui.value.finished) viewModel.leaveWhenQuiet { goBack() }
+    }
+
+    // Back before the end bell has rung out: stay on the completion page.
+    override fun willShow() {
+        super.willShow()
+        viewModel.cancelLeave()
     }
 
     @Composable

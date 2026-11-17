@@ -31,6 +31,15 @@ Milestone 3: ready for the Light Tool Library.
 - **A new tool id**, `io.github.elwindewitte.meditate`, ready for the Tool Library. An older
   test install shows up as a separate tool; remove it by hand.
 
+### Fixed
+- **The end bell rings out.** Leaving the tool, or the screen going to sleep, while the end
+  bell was still ringing cut it off. Now the bell always finishes first.
+- **No crash if the phone's clock changes.** Setting the clock back during a Breathe session
+  could close the tool. Now the session just carries on.
+- **Settings stay as you set them.** A change made just as the setup screen opened could
+  jump back on screen, and quick changes could be saved out of order. Now what you see is
+  what's saved.
+
 ## 0.2.0 — 2026-10-20
 
 Milestone 2: recorded bells and vibration.

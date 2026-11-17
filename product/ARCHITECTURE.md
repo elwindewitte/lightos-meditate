@@ -26,9 +26,10 @@ capabilities = []
 `tool/src/main/kotlin/com/thelightphone/meditate/` (the package name predates the
 `io.github.elwindewitte.*` id convention and is independent of it):
 - `MeditationScreen` (`@InitialScreen`) + `ConfigViewModel` — the setup screen. Loads
-  settings on show, saves every change.
+  settings once when created, saves every change in order.
 - `RunningScreen` + `RunningViewModel` — one session and its completion page. Popping the
-  screen destroys the view model, which releases audio.
+  screen destroys the view model, which releases audio, so leaving a finished session
+  pops it only once the end bell has rung out.
 - `MeditationSettings` — the settings, their preset lists and labels, and DataStore keys.
 - `audio/SessionSounds` — the one player, bell protection, silent bed and vibration.
 - `ui/` — `ConfigContent`, `RunningContent`, `StepperRow`, `FocusRing`, `BreathingRing`.

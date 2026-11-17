@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,6 +67,25 @@ class RunningViewModel(
     // No onAppPause override: when the screen sleeps the session keeps running, and
     // the silent bed in SessionSounds keeps it ringing bells on time.
 
+    private var leaveJob: Job? = null
+
+    /**
+     * Calls [leave] once the end bell has rung out (at once if it already has), so
+     * leaving a finished session never cuts the bell off. [cancelLeave] undoes it.
+     */
+    fun leaveWhenQuiet(leave: () -> Unit) {
+        leaveJob?.cancel()
+        leaveJob = viewModelScope.launch {
+            keepScreenOn.first { !it }
+            leave()
+        }
+    }
+
+    fun cancelLeave() {
+        leaveJob?.cancel()
+        leaveJob = null
+    }
+
     override fun onCleared() {
         super.onCleared()
         sessionJob?.cancel()
@@ -93,7 +113,8 @@ class RunningViewModel(
         sounds.play(Sound.startBell(if (cues) settings.breathSeconds else null), silenceAfterMs = totalMs)
 
         while (coroutineContext.isActive) {
-            val elapsed = System.currentTimeMillis() - startAt
+            // Never negative, even if the phone's clock is set back mid-session.
+            val elapsed = (System.currentTimeMillis() - startAt).coerceAtLeast(0L)
             if (elapsed >= totalMs) break
 
             val remainingMs = totalMs - elapsed
