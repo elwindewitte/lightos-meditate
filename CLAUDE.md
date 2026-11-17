@@ -38,7 +38,11 @@ and changing fast. **Current SDK version: 0.2.7** (`gradle.properties` `sdkVersi
   is `lightphone` or `thelightphone` (`com.thelightphone.*`, `org.lightphone.*`, …) is
   Light's. Locally it's only a build **warning** (`LightToolPolicy.isReservedToolId`, warned in
   `LightSdkPlugin.kt`), but the dashboard won't register it and the build server rejects it.
-  The template's id is now `com.example.mytool`; use a namespace you own, e.g. `com.yourname.mytool`.
+  The template's id is now `com.example.mytool`. **The convention for tools made from this template
+  is `io.github.<username>.<toolname>`** (GitHub username, lowercase; tool name = repo name minus
+  `lightos-`, lowercase, only `a-z0-9`, e.g. `lightos-transit` → `io.github.elwindewitte.transit`), with the Kotlin package to match. This is a house rule,
+  not Light's: Light only needs a valid, non-reserved, globally unique id (`docs/tool_metadata/README.md`).
+  **Never change a published id.** Light treats a new id as a different tool. `/review-tool` checks both.
   The bundled `examples/` keep `com.thelightphone.*` ids, so `check` prints that warning for them; ignore it.
 - `serverPackage` (in `lighttool.toml`) **must be `com.lightos`** since SDK 0.2.0 — any
   other value fails the build (`LightToolMetadata.validateServerPackage`) unless you pass
@@ -411,7 +415,8 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Sideload to the emulator: build with `-DlightSdk.allowAltServerPackage=true` and the
   emulator `serverPackage` (see "Where the tool code goes"), then
   `adb install -r tool/build/outputs/apk/debug/tool-debug.apk`.
-- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README): the
+- **Submitting to Light's Tool Library** (live as of SDK 0.2.0, per upstream README). Run
+  `/review-tool` first, which checks everything below. The
   repo must be public on GitHub and follow `TOOL_GUIDELINES.md` (open source, no ads, no
   tracking/analytics, no infinite feeds, Light design). On https://dashboard.thelightphone.com
   enable Settings → Account → Developer Account, then Manage Custom Tools → Submit New Tool,
@@ -463,6 +468,10 @@ Use the `lightContext` wrapper instead of a raw Context.
 - Open PRs with `/create-pr` (`.claude/commands/create-pr.md`). It runs `/code-review` first,
   explains what it found in plain words, and lists options as text (recommended first) before
   opening anything.
+- Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
+  It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
+  `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It
+  changes nothing until you pick an option.
 - A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
   skills in the template propagates via `/sync-template`, but each repo's CI still needs
   its own secrets set once.
@@ -583,7 +592,7 @@ Then:
 1. Create the repo private from this template (`gh repo create <me>/lightos-<tool> --private
    --template elwindewitte/lightos-tool`). Don't clone it into `~/conductor/repos/`; that folder
    is Conductor's. Add the repo to Conductor and work in its workspace.
-2. Set `id` (`io.github.<you>.<tool>`), `label`, and `versionName = "0.0.1"` in
+2. Set `id` to `io.github.<username>.<toolname>` (the convention, see "Where the tool code goes"), `label`, and `versionName = "0.0.1"` in
    `tool/lighttool.toml`. Add permissions and capabilities in milestone 1, when the code needs them.
 3. In milestone 1, rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package
    and gut the placeholder screens.
