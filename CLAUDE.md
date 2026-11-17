@@ -543,7 +543,9 @@ Use the `lightContext` wrapper instead of a raw Context.
     conflicts wherever upstream later touched the same lines (`gradle.properties` `sdkVersion`,
     `LightActivity.kt`, `sdk/client/README.md` in the Nov-2026 sync). For SDK files, take
     upstream's side (`git checkout --theirs <file>`) and keep ours for README.md. **Merge sync PRs
-    with a merge commit, not "Squash and merge"**, so this doesn't repeat.
+    with a merge commit, not "Squash and merge"**, so this doesn't repeat. Better still, set the
+    repo to merge commits only so GitHub refuses a squash (see "Merge commits only"). Conductor's
+    Merge button squashes.
   - **Reserved tool-id warning** (SDK 0.2.5): the sync renamed the template id to
     `com.example.mytool`. If your tool still uses `com.thelightphone.*` / `*.lightphone.*`, the
     build warns, and the dashboard and build server reject it. Rename before registering.
@@ -572,6 +574,24 @@ Use the `lightContext` wrapper instead of a raw Context.
   to PR builds. Fine for solo/personal use; prefer a narrowly-scoped `read:packages`
   token, and tighten this if you ever accept outside contributions.
 
+## Merge commits only (one-time setup per repo)
+- Every tool repo syncs from Light's SDK (`/sync-sdk`) and from this template (`/sync-template`).
+  Those syncs only work while `main` keeps the SDK's and template's history, and **"Squash and
+  merge" throws that history away**, so the next sync conflicts (see "Squash-merged sync PRs" under
+  "Known post-sync gotchas"). So every PR into `main` is merged with **"Create a merge commit"**,
+  sync PR or not.
+- **Make GitHub enforce it**: allow only merge commits in the repo, so a squash can't happen by
+  accident: `gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`
+  (or Settings > General > Pull Requests on GitHub). Check with
+  `gh api repos/<owner>/<repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`.
+- **Like the CI secrets, this is a GitHub setting, not part of git**: it never travels through
+  "Use this template", a clone or a sync. Every new repo starts allowing all three and needs it set
+  once (step 1 of "Starting a new tool" below).
+- **Conductor's Merge button squashes** (its tooltip says "Squash and merge"), and it has no
+  setting to change that. In a repo set to merge commits only, GitHub refuses the squash. Merge on
+  GitHub with "Create a merge commit" instead. `elwindewitte`'s `lightos-*` repos were all set to
+  merge commits only on 2026-11-17.
+
 ## Starting a new tool from this template
 Every tool starts with a **milestone 0: plan** PR and no code, with its docs in the same
 shape as `elwindewitte/lightos-transit`. The blanks are already at their final paths. Fill in
@@ -591,7 +611,10 @@ whether to bring the tool's docs up to date. It never overwrites them.
 Then:
 1. Create the repo private from this template (`gh repo create <me>/lightos-<tool> --private
    --template elwindewitte/lightos-tool`). Don't clone it into `~/conductor/repos/`; that folder
-   is Conductor's. Add the repo to Conductor and work in its workspace.
+   is Conductor's. Add the repo to Conductor and work in its workspace. Set it to merge commits
+   only straight away (`gh api -X PATCH repos/<me>/lightos-<tool> -F allow_merge_commit=true -F
+   allow_squash_merge=false -F allow_rebase_merge=false`, see "Merge commits only"), and set its CI
+   secrets (see "CI / GitHub Actions secrets").
 2. Set `id` to `io.github.<username>.<toolname>` (the convention, see "Where the tool code goes"), `label`, and `versionName = "0.0.1"` in
    `tool/lighttool.toml`. Add permissions and capabilities in milestone 1, when the code needs them.
 3. In milestone 1, rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package
