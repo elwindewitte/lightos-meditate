@@ -1,5 +1,6 @@
 package com.thelightphone.meditate
 
+import android.os.SystemClock
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.meditate.audio.SessionSounds
 import com.thelightphone.meditate.audio.Sound
@@ -13,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,7 +30,7 @@ data class RunningUi(
 
 /**
  * Runs a single session: the master clock, bells, box-breathing phases and breath
- * cues, all driven off wall-clock time. Owns the [SessionSounds] and releases it in
+ * cues, all driven off elapsed time since boot. Owns the [SessionSounds] and releases it in
  * [onCleared] (which the SDK calls when this screen is popped).
  *
  * The session runs on the main thread because the audio player is bound to it; the
@@ -66,6 +68,28 @@ class RunningViewModel(
     // No onAppPause override: when the screen sleeps the session keeps running, and
     // the silent bed in SessionSounds keeps it ringing bells on time.
 
+    private var leaveJob: Job? = null
+
+    /**
+     * Calls [leave] once the session has finished and its end bell has rung out (at once
+     * if both have happened), so leaving never cuts the bell off, and a session that ends
+     * while the tool is in the background is gone when the user comes back.
+     * [cancelLeave] undoes it.
+     */
+    fun leaveWhenFinished(leave: () -> Unit) {
+        leaveJob?.cancel()
+        leaveJob = viewModelScope.launch {
+            ui.first { it.finished }
+            keepScreenOn.first { !it }
+            leave()
+        }
+    }
+
+    fun cancelLeave() {
+        leaveJob?.cancel()
+        leaveJob = null
+    }
+
     override fun onCleared() {
         super.onCleared()
         sessionJob?.cancel()
@@ -83,7 +107,9 @@ class RunningViewModel(
         // Bell vibrations follow the user's LightOS haptics setting. Wait briefly for
         // it before the start bell; if LightOS doesn't answer in time, vibrate.
         sounds.vibrationEnabled = withTimeoutOrNull(HAPTICS_LOOKUP_MS) { refreshHapticsEnabled() } ?: true
-        val startAt = System.currentTimeMillis()
+        // Elapsed time since boot: it only moves forward, and keeps counting in deep
+        // sleep, so changing the phone's clock can't move the session.
+        val startAt = SystemClock.elapsedRealtime()
 
         var lastIntervalIndex = 0L
         // Seed to INHALE: the first inhale's cue is part of the start bell.
@@ -93,7 +119,7 @@ class RunningViewModel(
         sounds.play(Sound.startBell(if (cues) settings.breathSeconds else null), silenceAfterMs = totalMs)
 
         while (coroutineContext.isActive) {
-            val elapsed = System.currentTimeMillis() - startAt
+            val elapsed = SystemClock.elapsedRealtime() - startAt
             if (elapsed >= totalMs) break
 
             val remainingMs = totalMs - elapsed

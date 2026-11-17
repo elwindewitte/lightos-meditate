@@ -44,7 +44,8 @@ class MeditationScreen(sealedActivity: SealedLightActivity) :
                     onChangeInterval = viewModel::changeInterval,
                     onChangeBreathSeconds = viewModel::changeBreathSeconds,
                     onToggleBreathCues = viewModel::toggleBreathCues,
-                    onStart = {
+                    onStart = start@{
+                        if (!viewModel.loaded.value) return@start
                         val session = viewModel.current
                         navigateTo({ activity -> RunningScreen(activity, session) })
                     },

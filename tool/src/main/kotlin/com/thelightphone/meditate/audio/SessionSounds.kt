@@ -1,5 +1,6 @@
 package com.thelightphone.meditate.audio
 
+import android.os.SystemClock
 import com.thelightphone.sdk.LightVibrationUsage
 import com.thelightphone.sdk.LightVibrationWaveform
 import com.thelightphone.sdk.LightVibrator
@@ -12,6 +13,7 @@ import com.thelightphone.sdk.audio.LightPlayerSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -97,6 +99,9 @@ class SessionSounds(
 
     private val player = audio.newPlayer(LightPlayerSpec())
     private var protectedUntilMs = 0L
+    // What the last play() queued, to tell it apart from the sound before it.
+    private var lastTitle: String? = null
+    private var lastQueueSize = 0
     private var buzzJob: Job? = null
     private var released = false
 
@@ -109,26 +114,42 @@ class SessionSounds(
      */
     fun play(sound: Sound, silenceAfterMs: Long = 0L): Boolean {
         if (released) return false
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (sound.isCue && now < protectedUntilMs) return false
         protectedUntilMs = if (sound.protectMs == Long.MAX_VALUE) Long.MAX_VALUE else now + sound.protectMs
 
         val silences = ((silenceAfterMs + SILENCE_MS - 1) / SILENCE_MS).toInt().coerceAtLeast(0)
-        player.setMediaQueue(listOf(sound.item()) + List(silences) { SILENCE })
+        val queue = listOf(sound.item()) + List(silences) { SILENCE }
+        lastTitle = sound.title
+        lastQueueSize = queue.size
+        player.setMediaQueue(queue)
         player.play()
         if (vibrationEnabled) sound.buzz?.let(::buzz)
         return true
     }
 
     /**
-     * Suspends until the sound that is playing now has finished — or, if it never
-     * starts (e.g. audio focus was refused), until a short grace period passes.
+     * Suspends until the sound that is playing now has played to its end — or, if it
+     * never starts (e.g. audio focus was refused), until a short grace period passes.
+     *
+     * "Started" means the player holds this queue and is playing, so a "playing" left
+     * over from the sound before doesn't count. "Not playing" alone isn't the end: the
+     * player also stops briefly while it loads a new sound. So the end is "not playing,
+     * with the position at the end of a known length".
      */
     suspend fun awaitQuiet(maxMs: Long) {
         if (released) return
         withTimeoutOrNull(maxMs) {
-            val started = withTimeoutOrNull(START_GRACE_MS) { player.isPlaying.first { it } }
-            if (started != null) player.isPlaying.first { !it }
+            val started = withTimeoutOrNull(START_GRACE_MS) {
+                combine(player.isPlaying, player.queue) { playing, queue ->
+                    playing && queue.size == lastQueueSize && queue.firstOrNull()?.metadata?.title == lastTitle
+                }.first { it }
+            }
+            if (started != null) {
+                combine(player.isPlaying, player.positionMs, player.durationMs) { playing, position, duration ->
+                    !playing && duration > 0L && position >= duration - END_SLACK_MS
+                }.first { it }
+            }
         }
     }
 
@@ -158,6 +179,8 @@ class SessionSounds(
     private companion object {
         const val SILENCE_MS = 60_000L // length of sounds/silence.m4a
         const val START_GRACE_MS = 3_000L
+        // How near its end a stopped sound counts as finished.
+        const val END_SLACK_MS = 500L
         // Measured on the emulator: the player reports playing ~65-90 ms after play().
         const val AUDIO_START_LAG_MS = 90L
         val SILENCE = LightAudioItem(

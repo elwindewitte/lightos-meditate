@@ -26,17 +26,19 @@ capabilities = []
 `tool/src/main/kotlin/com/thelightphone/meditate/` (the package name predates the
 `io.github.elwindewitte.*` id convention and is independent of it):
 - `MeditationScreen` (`@InitialScreen`) + `ConfigViewModel` — the setup screen. Loads
-  settings on show, saves every change.
+  settings once when created, saves every change in order.
 - `RunningScreen` + `RunningViewModel` — one session and its completion page. Popping the
-  screen destroys the view model, which releases audio.
+  screen destroys the view model, which releases audio, so leaving a finished session
+  pops it only once the end bell has rung out.
 - `MeditationSettings` — the settings, their preset lists and labels, and DataStore keys.
 - `audio/SessionSounds` — the one player, bell protection, silent bed and vibration.
 - `ui/` — `ConfigContent`, `RunningContent`, `StepperRow`, `FocusRing`, `BreathingRing`.
 
 ## Session clock
 - `RunningViewModel.runSession()` runs on Main (the player is bound to it) and ticks every
-  100ms. Everything is computed from wall-clock time since the start, so a late tick never
-  makes the session drift.
+  100ms. Everything is computed from the time since boot (`SystemClock.elapsedRealtime()`)
+  since the start, so a late tick never makes the session drift, and changing the phone's
+  clock can't move it. Bell protection uses the same clock.
 - Interval bells fire when `elapsed / interval` moves on. Breath phase is
   `(elapsed % 4·pace) / pace`. Interval bells are ignored in Breathe mode even if one is saved.
 - Before the start bell it waits up to 500ms for the LightOS haptics setting

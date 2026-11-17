@@ -31,6 +31,20 @@ Milestone 3: ready for the Light Tool Library.
 - **A new tool id**, `io.github.elwindewitte.meditate`, ready for the Tool Library. An older
   test install shows up as a separate tool; remove it by hand.
 
+### Fixed
+- **The end bell rings out.** Leaving the tool, or the screen going to sleep, while the end
+  bell was still ringing cut it off. Now it finishes first; only closing the page or
+  pressing back stops it.
+- **Back to setup after a session that ended while you were away.** A session that finished
+  with the tool in the background left its "Session complete" page up. Now you come back
+  to the setup screen.
+- **Changing the phone's clock doesn't affect a session.** Setting the clock back during a
+  Breathe session could close the tool, and any clock change could stretch or cut short a
+  session. Sessions now keep their own time.
+- **Settings stay as you set them.** A tap made just as the setup screen opened could put
+  back the defaults over your saved settings, or start a default session, and quick
+  changes could be saved out of order. Now what you see is what's saved.
+
 ## 0.2.0 — 2026-10-20
 
 Milestone 2: recorded bells and vibration.
