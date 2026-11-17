@@ -43,7 +43,7 @@ before that.
       `lightos-`, use the whole name the same way. The Kotlin package under
       `tool/src/main/kotlin/` matches it (`io/github/<username>/<toolname>/`). This is *not* a
       Light rule, so end the line with `(house rule)`. **Never suggest renaming an id that may
-      already be published** (a release tag exists, or `CHANGELOG.md` dates a release): a new id
+      already be published** (a tool tag exists, per check 5, or `CHANGELOG.md` dates a release): a new id
       is a different tool to Light, and users lose the old one. Then the fix is "keep the id",
       and only the Kotlin package may move. Before the first release, suggest the right id.
    3. **Label is set.** 1–50 printable characters, no `<` or `>`, and not the template's
@@ -52,9 +52,13 @@ before that.
       integer.
    5. **versionCode went up.** Every build Light makes needs a higher `versionCode` than the
       last. **Ignore the SDK's own tags**: tool repos also carry Light's release tags (`v0.2.7`
-      …) from the `upstream` remote. Use only this tool's tags: `git tag --merged HEAD
-      --no-merged upstream/main --sort=-creatordate` (if there's no `upstream` remote, plain
-      `git tag --merged HEAD --sort=-creatordate`). Take the newest one that has a
+      …) from the `upstream` remote. Use only this tool's tags, which `/create-pr` makes as
+      `<tool>-vX.Y.Z` (`<tool>` = the last part of `id`), newest *version* first:
+      `git tag --list '<tool>-v*' --merged HEAD --sort=-v:refname`. Don't sort by date: tags
+      can be added later, out of order. If there are none, fall back to any older tool tag
+      not in the SDK's history: `git tag --merged HEAD --no-merged upstream/main
+      --sort=-creatordate` (no `upstream` remote: plain `git tag --merged HEAD
+      --sort=-creatordate`), and drop anything shaped like an SDK tag (`vX.Y.Z`). Take the newest one that has a
       `tool/lighttool.toml` (`git show <tag>:tool/lighttool.toml`) and compare. With no tool
       tag, compare with `origin/main`. If HEAD *is* that commit or there's nothing to compare
       to, Pass with "(first release)" or "(same as main — bump before the next build)". Say in

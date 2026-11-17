@@ -467,7 +467,13 @@ Use the `lightContext` wrapper instead of a raw Context.
   source you need, whenever; the two commands don't depend on each other.
 - Open PRs with `/create-pr` (`.claude/commands/create-pr.md`). It runs `/code-review` first,
   explains what it found in plain words, and lists options as text (recommended first) before
-  opening anything.
+  opening anything. Before the review it checks the version: a version that already shipped but
+  still says "unreleased" in `CHANGELOG.md` gets its date, and the branch's changes move to the
+  next version, with `versionName` and `versionCode` raised to match. It also tags each shipped
+  version's merge commit `<tool>-vX.Y.Z` (e.g. `driving-v0.2.0`; the prefix keeps it apart from
+  the SDK's `vX.Y.Z` tags) and asks before pushing the tags. The PR that ships a version starts
+  its title with it (`0.2.0: Departure board`); that prefix is how the next run knows it shipped,
+  so earlier PRs of a multi-PR milestone go without it.
 - Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
   It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
   `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It
@@ -653,7 +659,9 @@ every emulator trick or trap you hit, so the next session doesn't hit it again. 
 - **Versions.** Until 1.0.0, every milestone is its own version: milestone N ships as
   `0.N.0`. When a milestone starts, bump `versionName` to the next minor version and
   `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
-  the top of `CHANGELOG.md`. Date it when the milestone's PR is merged. Anything shipped between
+  the top of `CHANGELOG.md`. Date it with the day (UTC) the PR that ships it is merged, and start that PR's title with
+  the version (`0.2.0: …`); if the date is missed,
+  `/create-pr` dates it on the next PR and opens the next version. Anything shipped between
   milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
   features in it. From 1.0.0 on, plain semver. `versionCode` must rise with every build, never repeat.
 - `product/DECISIONS.md` — what was decided, why, and what was rejected. Don't re-argue
