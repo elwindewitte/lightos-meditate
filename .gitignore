@@ -60,3 +60,6 @@ __pycache__/
 
 ### Signing keys ###
 /signer/keys/
+
+### Conductor workspace scratch (e.g. /create-apk output) ###
+.context/
