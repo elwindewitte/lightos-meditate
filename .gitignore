@@ -29,6 +29,7 @@ out/
 bin/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
+!/builder/bin/
 
 ### NetBeans ###
 /nbproject/private/
@@ -59,3 +60,6 @@ __pycache__/
 
 ### Signing keys ###
 /signer/keys/
+
+### Conductor workspace scratch (e.g. /create-apk output) ###
+.context/

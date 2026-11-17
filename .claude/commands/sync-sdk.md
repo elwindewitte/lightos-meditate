@@ -105,7 +105,9 @@ Follow these steps in order and do not skip the safety checks.
      Left to itself, `gh` sees the `upstream` remote, decides this is a fork of the
      SDK, and tries to open the PR against `lightphone/light-sdk` — which fails with
      "No commits between lightphone:main and …". That error is the wrong-repo guess,
-     not a problem with my branch.
+     not a problem with my branch. Take `<me>/<my-repo>` from
+     `git remote get-url origin`, not `gh repo view` — that makes the same wrong guess.
+     (Shared rule: "`gh pr create` picking the wrong base repo" in CLAUDE.md.)
    - Put the technical summary from step 4 in the PR body, so the PR explains itself
      later. Include the exact commit the sync reached — "Merges `upstream/main` up to
      `<short sha>`" (`git rev-parse --short upstream/main`) — so "what version is on
@@ -115,6 +117,12 @@ Follow these steps in order and do not skip the safety checks.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
+   - **Tell me to merge it with "Create a merge commit"**, never "Squash and merge": squashing
+     drops the history this sync just brought in, and the next sync conflicts. Conductor's Merge
+     button squashes, so merge on GitHub. Check the repo enforces it with
+     `gh api repos/<me>/<my-repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`;
+     if squash or rebase is still allowed, offer the command that turns them off (see "Merge
+     commits only" in CLAUDE.md), and don't run it without my yes.
    - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
      "Gradle check" fails with a **401 Unauthorized** fetching a
      `com.thelightphone…` package, that is NOT a code problem — this repo is just

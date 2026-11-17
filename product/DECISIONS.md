@@ -1,0 +1,65 @@
+# Meditate — decision log
+
+Each decision has what we chose, why, and what we rejected. Don't reopen one without new
+facts. If it changes, edit the entry and add the date and reason. These were written down
+on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6, July–October 2026).
+
+## D1 — Scope: two modes, presets only, nothing between sessions
+- **Chosen:** Focus and Breathe, settings from preset lists, no record of past sessions.
+- **Why:**
+  - One job: a timed sit. History, streaks and stats are pull-back mechanics the Light ethos
+    rules out.
+  - Preset steppers are quick to use without a keyboard.
+- **Catch:** no custom lengths (e.g. 25 min).
+- **Rejected:**
+  - **Session history / streaks:** a re-engagement mechanic, out of v1.
+  - **Reminders:** notifications to pull the user back, out of v1.
+
+## D2 — Versions
+- **Chosen:** until 1.0.0, milestone N ships as `0.N.0`, with `0.N.x` patches between
+  milestones. 1.0.0 is the MVP: the daily-use milestone done, no new features in it. From 1.0.0
+  on, plain semver. `versionCode` rises with every build, never repeats.
+- **Why:** every milestone is a version you can install and point at. Meditate isn't done
+  until it has been used daily on a real phone, so it isn't 1.0 yet.
+- **History** (2026-11-17): `versionName` used to read `1.0.0`, but that was the template's
+  placeholder (`"1.0"` in PR #1), never a release. Versions were assigned afterwards from the
+  PRs: 0.1.0 = PR #1, 0.2.0 = PR #4 (PR #3 was a template sync with nothing for the user),
+  and 0.3.0 = PRs #5 and #6 onwards. Nothing had been built for anyone yet, so moving
+  `versionName` down breaks nothing; `versionCode` went from 1 to 2.
+- **Rejected:**
+  - **Keep 1.0.0:** it claims a finished, daily-tested tool that Meditate isn't yet.
+
+## D3 — One audio player for every sound
+- **Chosen:** a single SDK `LightAudioPlayer` plays bells, cues and silence in turn.
+- **Why:**
+  - Every SDK player requests audio focus, so two players pause each other instead of mixing.
+- **Catch:** sounds can't overlap. A cue during a ringing bell is skipped, and the opening
+  cues of a Breathe session are baked into one start-bell file per breath pace.
+- **Rejected:**
+  - **A player per sound:** they pause each other.
+  - **Synthesized tones (`AudioTrack`, PR #1):** a raw Android API the guardrail doesn't
+    allow once the SDK had an audio player; and recordings sound better.
+
+## D4 — Keep time with the screen off via a silent audio bed
+- **Chosen:** queue silence after each sound for the rest of the session.
+- **Why:** ongoing playback keeps the tool alive and its clock running after the screen
+  sleeps, with no extra permission or capability.
+- **Catch:** proven on the emulator only (see ARCHITECTURE risk 1).
+- **Rejected:**
+  - **Alarms / WorkManager:** not precise enough for bells on the second, and alarms need
+    raw Android APIs.
+  - **Detached audio:** needs a capability and a foreground service; kept as the fallback.
+
+## D5 — Bells vibrate, following the LightOS haptics setting
+- **Chosen:** each bell plays a matching `Alarm` vibration, one pulse per strike, only when
+  the user's global haptics setting is on.
+- **Why:** you can feel a bell with the phone face down or on silent, and the user's
+  system-wide choice is respected.
+- **Rejected:**
+  - **A Meditate-only vibration toggle:** one more setting for something LightOS already
+    decides.
+
+## D6 — Setting values name themselves
+- **Chosen:** stepper values read "10 min session", "5 min chimes", "4 sec breaths", with no
+  labels and no title bar on the setup screen (PR #6).
+- **Why:** fewer words on screen; the settings sit higher and the screen reads at a glance.

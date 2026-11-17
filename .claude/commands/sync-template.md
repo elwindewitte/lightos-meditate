@@ -59,9 +59,48 @@ Follow these steps in order and do not skip the safety checks.
    I've changed overlaps with the template's changes — that's what predicts a
    conflict.
 
-5. **Merge.** Run `git merge template/main`.
+   **Tool docs.** `README.md`, `CHANGELOG.md`, everything in `product/`, and the "What
+   this is" section of `CLAUDE.md` are blanks in the template and filled-in docs in a tool
+   repo. Don't list their changes line by line. Say in one line whether the template
+   changed the *format* of those docs (a new or renamed section, a new file in `product/`,
+   a changed convention such as how versions or changelog entries work) or only reworded
+   the blanks. See what changed since the last sync with
+   `git diff $(git merge-base HEAD template/main) template/main -- README.md CHANGELOG.md product/`
+   (plus the blank "What this is" section at the end of `CLAUDE.md`). If this repo has
+   never synced since the blanks existed, describe their layout briefly instead.
 
-6a. **If it merges cleanly:** tell me it worked and list the files that changed.
+5. **Merge.** Run `git merge --no-commit template/main`, so the merge can be finished
+   in step 6.
+
+   **Always keep my versions of the tool docs.** This is a standing decision I've made, so
+   it isn't one of the merge decisions step 6b reserves for me. Before committing the
+   merge, run `git checkout HEAD -- README.md CHANGELOG.md product/` for each of those
+   paths that exists in my `HEAD`. That restores my files even where git merged the
+   template's blanks in cleanly, and settles any conflict in them. A file the template
+   *added* to `product/` that I don't have: take it out (`git rm -q <file>`) and raise it
+   in the format question below. For `CLAUDE.md`, keep my "What this is" section; the rest
+   of the file merges as usual. Tell me you did this. Skip it only when the repo *is* the
+   template (`elwindewitte/lightos-tool`). A repo that has no `product/` or `CHANGELOG.md`
+   yet (made before the blanks existed) gets them as new files; say so, and ask whether to
+   keep them as blanks to fill in or drop them.
+
+   **Then, if step 4 found a format change, ask me before touching my docs.** My real
+   docs (`README.md`, `CHANGELOG.md`, `product/*.md`, the "What this is" section of
+   `CLAUDE.md`) are mine, and the template's new format may not have reached them yet.
+   Show me, file by file, what the new format adds or changes. Next to it, show whether my
+   version already has it. Give me three choices:
+   (a) update my docs to the new format now, on this branch, keeping all my content;
+   (b) leave my docs as they are;
+   (c) note it as a to-do in the PR body for later.
+   Wait for my answer. If I pick (a), make the change as its own commit after the merge
+   commit, so it's easy to review. A reworded hint or a fixed typo in the blanks doesn't
+   need asking; just mention it in one line.
+
+   Once that's done, commit the merge if git hasn't already (`git commit --no-edit`, or
+   with a message naming the template commit), and carry on with step 6.
+
+6a. **If it merges cleanly** (after keeping my tool docs): tell me it worked and list the
+    files that changed.
 
 6b. **If there are conflicts:** STOP. Do NOT resolve them yourself — this is the
     most important rule in this command. List exactly which files conflict. For
@@ -73,7 +112,7 @@ Follow these steps in order and do not skip the safety checks.
 
     Note on files I've made my own: once I've started a real tool, some files are
     deliberately *mine* and will predictably conflict with the template — most of
-    all `README.md`, the "What this is" section of `CLAUDE.md`, `tool/lighttool.toml`
+    all `tool/lighttool.toml`
     (my id/label/permissions), and my renamed tool package under `tool/src`. For
     those, the likely answer is to keep my version (`git checkout --ours <file>`),
     but still show me the template's change first so I can copy over by hand
@@ -115,6 +154,9 @@ Follow these steps in order and do not skip the safety checks.
      is a fork of it, and try to open the PR against *that* repo — which fails with
      "No commits between …". That error is the wrong-repo guess, not a problem with my
      branch.
+     Take `<me>/<my-repo>` from `git remote get-url origin`, not `gh repo view` — that
+     makes the same wrong guess. (Shared rule: "`gh pr create` picking the wrong base
+     repo" in CLAUDE.md.)
    - Put the technical summary from step 4 in the PR body, so the PR explains itself
      later. Include the exact commit the sync reached — "Merges `template/main` up to
      `<short sha>`" (`git rev-parse --short template/main`) — so "what version is on
@@ -124,6 +166,12 @@ Follow these steps in order and do not skip the safety checks.
    - Pushing my own verified branch and opening/updating its PR is routine, so you
      can do that without asking. But summarize what will land on `main` and let me
      click the final merge myself, unless I explicitly tell you to merge it for me.
+   - **Tell me to merge it with "Create a merge commit"**, never "Squash and merge": squashing
+     drops the history this sync just brought in, and the next sync conflicts. Conductor's Merge
+     button squashes, so merge on GitHub. Check the repo enforces it with
+     `gh api repos/<me>/<my-repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`;
+     if squash or rebase is still allowed, offer the command that turns them off (see "Merge
+     commits only" in CLAUDE.md), and don't run it without my yes.
    - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
      "Gradle check" fails with a **401 Unauthorized** fetching a
      `com.thelightphone…` package, that is NOT a code problem — this repo is just
