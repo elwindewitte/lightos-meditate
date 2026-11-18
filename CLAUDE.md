@@ -450,6 +450,26 @@ Use the `lightContext` wrapper instead of a raw Context.
   Re-check this after each `/sync-sdk` in case it has shipped to production LightOS.
 - Full-fidelity testing (permissions, service binding) runs on the LightOS emulator set
   up as a system app — see `docs/system_app/`.
+- **The emulator is shared, so it has a queue.** Every `lightos-*` workspace drives the same
+  emulator (`emulator-5554`), and two sessions at once tap into each other's tests. Two hooks
+  in `.claude/settings.json` run `.claude/scripts/emulator-queue` so this sorts itself out:
+  - A Bash command that drives the emulator (`adb …` other than `adb devices`/`version`, or
+    `gradlew` `install*`/`uploadTool`/`connected*`) takes it if it's free. If another workspace
+    has it, the command is refused with your place in the queue. Then run
+    `.claude/scripts/emulator-queue wait` with `run_in_background: true`, do other work, and retry
+    when it exits. Don't get around it with another route to the emulator.
+  - The emulator is given back when your turn ends. To keep it longer, e.g. while the user tests by
+    hand, run `emulator-queue hold [minutes]` (default 30) and `emulator-queue release` after.
+  - `emulator-queue status` shows who has it and who's waiting. `clear` empties a stuck queue.
+    A holder that runs no emulator command for 15 minutes is dropped, so a crashed session can't
+    block the rest.
+  - The owner is the workspace, so every session in one workspace counts as one. State lives in
+    `~/.cache/lightos-emulator-queue/`, shared by every repo that has the script.
+  - Once it's yours, reinstall your build first: another workspace of the same tool installs the
+    same package (use `adb install -r -d` if its `versionCode` is higher). Only touch your own
+    package, and don't `logcat -c` (filter by `--pid` or `-T` instead).
+  - It only sees Claude's Bash tool. A person in a terminal, or a Conductor Run script, isn't
+    queued; run `emulator-queue hold` first if that matters.
 
 ## Staying current with the SDK
 - Two independent, self-contained sync commands keep a repo current. Each one adds its
