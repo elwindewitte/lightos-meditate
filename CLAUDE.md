@@ -454,21 +454,26 @@ Use the `lightContext` wrapper instead of a raw Context.
   emulator (`emulator-5554`), and two sessions at once tap into each other's tests. Two hooks
   in `.claude/settings.json` run `.claude/scripts/emulator-queue` so this sorts itself out:
   - A Bash command that drives the emulator (`adb …` other than `adb devices`/`version`, or
-    `gradlew` `install*`/`uploadTool`/`connected*`) takes it if it's free. If another workspace
-    has it, the command is refused with your place in the queue. Then run
-    `.claude/scripts/emulator-queue wait` with `run_in_background: true`, do other work, and retry
-    when it exits. Don't get around it with another route to the emulator.
-  - The emulator is given back when your turn ends. To keep it longer, e.g. while the user tests by
-    hand, run `emulator-queue hold [minutes]` (default 30) and `emulator-queue release` after.
+    `gradlew` `install*`/`uploadTool`/`connected*`, abbreviations like `iD` included) takes it if
+    it's free. If another workspace has it, the command is refused with your place in the queue.
+    Then run `.claude/scripts/emulator-queue wait` with `run_in_background: true`, do other work,
+    and retry when it exits. It gives up after 25 minutes (background commands are stopped at 30);
+    run it again within 3 minutes to keep your place. Don't get around the queue with another
+    route to the emulator. Text in quotes or heredocs (commit messages, PR bodies) doesn't count.
+  - The emulator is given back when your turn ends, or once your background emulator commands
+    finish if any are still running. To keep it longer, e.g. while the user tests by hand, run
+    `emulator-queue hold [minutes]` (default 30) and `emulator-queue release` after.
   - `emulator-queue status` shows who has it and who's waiting. `clear` empties a stuck queue.
-    A holder that runs no emulator command for 15 minutes is dropped, so a crashed session can't
-    block the rest.
-  - The owner is the workspace, so every session in one workspace counts as one. State lives in
-    `~/.cache/lightos-emulator-queue/`, shared by every repo that has the script.
+    Any tool call keeps your turn alive. A holder with no tool calls for 15 minutes and nothing
+    running on the emulator is dropped, so a crashed session can't block the rest.
+  - The owner is the workspace the script lives in, so every session in one workspace counts as
+    one. State lives in `~/.cache/lightos-emulator-queue/`, shared by every repo that has the script.
+  - adb aimed at a real phone (`adb -d`, or `-s`/`ANDROID_SERIAL` with a non-emulator serial) isn't
+    queued.
   - Once it's yours, reinstall your build first: another workspace of the same tool installs the
     same package (use `adb install -r -d` if its `versionCode` is higher). Only touch your own
     package, and don't `logcat -c` (filter by `--pid` or `-T` instead).
-  - It only sees Claude's Bash tool. A person in a terminal, or a Conductor Run script, isn't
+  - It only sees Claude's tool calls. A person in a terminal, or a Conductor Run script, isn't
     queued; run `emulator-queue hold` first if that matters.
 
 ## Staying current with the SDK
