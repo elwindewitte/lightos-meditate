@@ -406,8 +406,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   Re-check this if a dependency 401s.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
   `/create-apk` does this as a phone build and saves a copy named
-  `<toolName>-<versionName>-<commit>.apk` (`-dirty-<time>` added for uncommitted work) in `.context/apk/` or `~/Downloads`. It asks
-  which one before it builds, and whether to build again after every commit in the session.
+  `<toolName>-<versionName>-<commit>.apk` (`-dirty-<time>` added for uncommitted work) in `.context/apk/` and/or `~/Downloads`. It asks
+  which (one or both, and/or installed on the phone over adb, see "Installing on the phone over
+  USB" below) before it builds, and whether to build again after every commit in the session.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
@@ -426,10 +427,22 @@ Use the `lightContext` wrapper instead of a raw Context.
   higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
   design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
   Light-side infrastructure — nothing for a tool to call.
-- **Installing your own build on real LP3 hardware: still half-landed as of SDK 0.2.3 — don't count on it yet.**
-  (The supported route to a phone is now submitting via the dashboard, above.)
-  The old blocker (no adb/USB path to the device) is still true, but the SDK now ships the
-  device-side machinery for a different route: the **Tool Manager**, a local-WiFi web UI on
+- **Installing on the phone over USB (adb) works** (found 2026-11-18 on a retail LP3): turn on
+  Android developer options and USB debugging on the phone, plug it in, accept the "Allow USB
+  debugging?" prompt, and it shows in `adb devices -l` as `model:LightPhoneIII device:TLP301`.
+  Then `adb -s <serial> install -r <apk>` with a normal phone build (`serverPackage =
+  "com.lightos"`, no emulator flag). `/create-apk` does this when you pick "Phone (USB)".
+  - The debug APK is signed with this Mac's debug key. If the phone already has the tool signed
+    with another key (a dashboard build, or a build from another Mac), `install -r` fails with
+    `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and the only way past it is `adb uninstall <id>`, which
+    **deletes the tool's data on the phone**. Ask before doing it.
+  - A debug build is debuggable, so `adb exec-out run-as <id> cat files/…` reads the tool's
+    private files without root (Driving's `/pull-drive-logs` works this way).
+  - The emulator also shows in `adb devices` (`emulator-5554`). A phone build doesn't talk to
+    the emulator's LightOS, so never send a phone build there; pass `-s <serial>` every time.
+- **The Tool Manager route to real LP3 hardware: still half-landed as of SDK 0.2.3.**
+  (Besides adb above, the supported route to a phone is submitting via the dashboard.)
+  The SDK ships device-side machinery for a WiFi route: the **Tool Manager**, a local-WiFi web UI on
   the phone that accepts an APK upload and installs it. Full instructions:
   `docs/sideloading/README.md`. The honest status:
   - **The Light team's own note says this "has not yet been rolled out to LightOS
