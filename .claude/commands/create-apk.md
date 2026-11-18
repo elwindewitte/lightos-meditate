@@ -28,10 +28,14 @@ me with **one** `AskUserQuestion` call holding two questions:
    - `No, just this once`
    - `Yes, after every commit`
 
-Wait for the answer. Don't ask anything else. The rest runs without stopping.
+Wait for the answer. Don't ask anything else here. The rest runs without stopping, except for
+the few questions step 5 lists (which phone, and before an uninstall or a downgrade). Those
+always get asked, because skipping them could delete data on the phone.
 
 If I picked `Phone (USB)` without a folder, still keep a copy in `.context/apk`: the install
-needs a file, and a failed install should leave the APK somewhere I can find it.
+needs a file, and a failed install should leave the APK somewhere I can find it. If I picked
+nothing at all (or only typed something that isn't a place), use `.context/apk` and say so in
+the report.
 
 ## 2. Work out the name
 
@@ -48,7 +52,9 @@ The file name is `<toolName>-<versionName>-<commit>.apk`:
 Read values only from active lines, not comments: match `^id *=`, `^versionName *=` and
 `^serverPackage *=` (the toml has a commented-out `# serverPackage = …` emulator line, so ignore
 lines starting with `#`). `serverPackage` should be `com.lightos`, the phone build. If it isn't,
-still build, but remember the actual value for the report.
+still build, but remember the actual value for the report. In that case also drop `Phone (USB)`
+for this run, because that APK can't reach LightOS on the phone. If the phone was the only
+place I picked, don't build at all: say why and stop.
 
 ## 3. Build
 
@@ -100,20 +106,20 @@ platform-tools are missing (`brew install android-platform-tools` or Android Stu
 Manager) and skip the install.
 
 **Find the phone.** Run `adb devices -l`:
-- The phone is the line with `model:LightPhoneIII` or `device:TLP301`. The emulator is
+- The phone is a `device` line with `model:LightPhoneIII` or `device:TLP301`. The emulator is
   `emulator-<port>`; skip it. A plain phone build talks to `com.lightos`, which the emulator
   doesn't run, so this step never installs on the emulator (that build is in CLAUDE.md, "Sideload
   to the emulator"). Other Android devices that aren't a Light Phone: skip them too.
-- No phone listed: say "Phone not on adb", and that I should plug it in and check that both
+- A line that says `unauthorized` or `offline` has no `model:` yet, so it can't be told apart
+  from other devices. If there's no ready phone but such a line exists (and it isn't
+  `emulator-…`), assume it's the phone:
+  - `unauthorized`: tell me to unlock the phone and accept the "Allow USB debugging?" prompt
+    (ticking "Always allow from this computer"), then run `/create-apk` again. Skip the install.
+  - `offline`: tell me to unplug and replug the cable. Skip the install.
+- No phone at all: say "Phone not on adb", and that I should plug it in and check that both
   Android developer mode and USB debugging are on. Skip the install.
-- Listed as `unauthorized`: tell me to unlock the phone and accept the "Allow USB debugging?"
-  prompt (ticking "Always allow from this computer"), then run `/create-apk` again. Skip the install.
-- Listed as `offline`: tell me to unplug and replug the cable. Skip the install.
-- More than one phone: ask me which serial with `AskUserQuestion`. This is the only question
-  this step may ask, besides the ones below.
-
-**Check it's a phone build.** If `serverPackage` isn't `com.lightos` (step 2), don't install:
-that APK can't reach LightOS on the phone. Say so and skip.
+- More than one ready phone: ask me which serial with `AskUserQuestion`, and remember the answer
+  for the rest of the session. Next time, use that serial without asking if it's still listed.
 
 **Install:**
 
@@ -123,11 +129,14 @@ adb -s <serial> install -r <the copied APK from step 4>
 
 `-r` replaces the installed build and keeps the tool's data. Then read the output:
 - `Success`: confirm it with `adb -s <serial> shell pm list packages <id>` (the full `id` from
-  `tool/lighttool.toml`), and note the installed `versionName` from
+  `tool/lighttool.toml`). That matches any name containing `<id>`, so look for the exact line
+  `package:<id>`. Then note the installed `versionName` from
   `adb -s <serial> shell dumpsys package <id> | grep -m1 versionName`.
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (signatures don't match): the build on the phone was
-  signed with another key. That's usually a build from Light's dashboard or one installed over
-  WiFi from another Mac. Replacing it means uninstalling first, and **that deletes the tool's
+  signed with another key. Local debug builds are all signed with the SDK's dev key that's in the
+  repo (`sdk/keys/lightsdk-dev.jks`, set in `tool/build.gradle.kts`), so another Mac or worktree
+  isn't the cause. It's usually a build from Light's dashboard, which Light signs with the tool's
+  own key. Replacing it means uninstalling first, and **that deletes the tool's
   data on the phone** (anything not in a backup). Explain that in plain words and ask me with
   `AskUserQuestion`: `Keep the old build` (recommended, do nothing) or
   `Uninstall it, then install this one`. Only on the second: `adb -s <serial> uninstall <id>`,

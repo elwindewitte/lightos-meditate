@@ -432,12 +432,13 @@ Use the `lightContext` wrapper instead of a raw Context.
   debugging?" prompt, and it shows in `adb devices -l` as `model:LightPhoneIII device:TLP301`.
   Then `adb -s <serial> install -r <apk>` with a normal phone build (`serverPackage =
   "com.lightos"`, no emulator flag). `/create-apk` does this when you pick "Phone (USB)".
-  - The debug APK is signed with this Mac's debug key. If the phone already has the tool signed
-    with another key (a dashboard build, or a build from another Mac), `install -r` fails with
+  - Local debug builds are all signed with the SDK's dev key in the repo (`sdk/keys/lightsdk-dev.jks`,
+    `tool/build.gradle.kts` `lightsdkDev`), the same on every Mac. If the phone already has the
+    tool signed with another key (a build from Light's dashboard), `install -r` fails with
     `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and the only way past it is `adb uninstall <id>`, which
     **deletes the tool's data on the phone**. Ask before doing it.
   - A debug build is debuggable, so `adb exec-out run-as <id> cat files/…` reads the tool's
-    private files without root (Driving's `/pull-drive-logs` works this way).
+    private files without root, e.g. to copy a tool's own log files off the phone.
   - The emulator also shows in `adb devices` (`emulator-5554`). A phone build doesn't talk to
     the emulator's LightOS, so never send a phone build there; pass `-s <serial>` every time.
 - **The Tool Manager route to real LP3 hardware: still half-landed as of SDK 0.2.3.**
@@ -447,8 +448,8 @@ Use the `lightContext` wrapper instead of a raw Context.
   `docs/sideloading/README.md`. The honest status:
   - **The Light team's own note says this "has not yet been rolled out to LightOS
     production builds" (as of Aug 25, 2026).** So the code exists in the SDK, but a
-    retail LP3 running stock LightOS probably can't do it. Keep the dev loop on the
-    emulator and treat phone install as something to re-check, not to plan around.
+    retail LP3 running stock LightOS probably can't do it. Use adb (above) to get a build
+    onto the phone, and treat this WiFi route as something to re-check, not to plan around.
   - It also needs developer mode enabled for the phone on
     https://dashboard.thelightphone.com, and the SHA-256 fingerprint of your signing key
     uploaded into the Tool Manager's `Developer Keys` browser. Uploading a key marks
