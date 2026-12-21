@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -18,9 +19,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.thelightphone.meditate.BreathPhase
-import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.withContext
 
@@ -28,6 +29,10 @@ import kotlinx.coroutines.withContext
 // (880px) expanded. The animation eases the diameter between these two endpoints.
 private const val MIN_DIAMETER_UNITS = 15f
 private const val MAX_DIAMETER_UNITS = 22f
+
+// The SDK's Title style (115) crowds the contracted ring and Subtitle (52) is lost in the
+// expanded one, so the phase label is Title at a size in between.
+private const val PHASE_TEXT_SIZE = 80f
 
 /**
  * LightOS runs with the system animator duration scale at 0 (no OS-level animations), which
@@ -46,8 +51,9 @@ private val FullDurationScale = object : MotionDurationScale {
 @Composable
 fun BreathingRing(
     phase: BreathPhase,
-    breathSeconds: Int,
-    timeText: String,
+    phaseLeftMs: Long,
+    paused: Boolean,
+    remainingSeconds: Int,
 ) {
     val density = LocalDensity.current
     val minDiameterPx = with(density) { MIN_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
@@ -55,11 +61,13 @@ fun BreathingRing(
 
     val diameter = remember { Animatable(minDiameterPx) }
 
-    // Re-run whenever the phase (or cadence) changes: ease the ring toward the phase's
-    // target diameter over exactly one phase's duration. Holds snap to their endpoint.
-    LaunchedEffect(phase, breathSeconds) {
+    // Re-run whenever the phase changes: ease the ring toward the phase's target diameter
+    // over the time left in it. Holds snap to their endpoint. Pausing cancels the
+    // animation, which leaves the ring where it is.
+    LaunchedEffect(phase, paused) {
+        if (paused) return@LaunchedEffect
         withContext(FullDurationScale) {
-            val durationMs = breathSeconds * 1000
+            val durationMs = phaseLeftMs.toInt()
             when (phase) {
                 BreathPhase.INHALE -> diameter.animateTo(maxDiameterPx, tween(durationMs, easing = EaseInOut))
                 BreathPhase.EXHALE -> diameter.animateTo(minDiameterPx, tween(durationMs, easing = EaseInOut))
@@ -85,14 +93,18 @@ fun BreathingRing(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LightText(
+            BasicText(
                 text = phase.label,
-                variant = LightTextVariant.Title,
+                style = LightThemeTokens.typography.title.copy(
+                    color = ringColor,
+                    fontSize = PHASE_TEXT_SIZE.designVerticalPxToSp(),
+                    lineHeight = (PHASE_TEXT_SIZE * 1.1f).designVerticalPxToSp(),
+                ),
                 maxLines = 1,
             )
-            LightText(
-                text = timeText,
-                variant = LightTextVariant.Heading,
+            TimeLeft(
+                remainingSeconds,
+                LightTextVariant.Heading,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }

@@ -40,15 +40,23 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
   - **Synthesized tones (`AudioTrack`, PR #1):** a raw Android API the guardrail doesn't
     allow once the SDK had an audio player; and recordings sound better.
 
-## D4 — Keep time with the screen off via a silent audio bed
-- **Chosen:** queue silence after each sound for the rest of the session.
-- **Why:** ongoing playback keeps the tool alive and its clock running after the screen
-  sleeps, with no extra permission or capability.
-- **Catch:** proven on the emulator only (see ARCHITECTURE risk 1).
+## D4 — Keep time with the screen off via detached audio and a silent bed
+- **Chosen:** play through the SDK's detached player (a foreground service), and queue silence
+  after each sound for the rest of the session. Changed 2026-12-21; before, it was the silence
+  alone.
+- **Why:**
+  - On a real LP3 the silence alone failed: LightOS froze Meditate 10 seconds after the screen
+    went off, so a 1:00 bell rang at 1:30 (when the tool was opened) and the end bell didn't ring.
+    The emulator never showed this.
+  - The service is only protected while it plays, so the silence is still needed.
+- **Catch:** needs the `detached-audio` capability, which adds two foreground-service permissions
+  (no prompt, no network, no user data), an agreed exception to D1. LightOS shows "Meditate" with
+  playback buttons on the lock screen during a session.
 - **Rejected:**
-  - **Alarms / WorkManager:** not precise enough for bells on the second, and alarms need
-    raw Android APIs.
-  - **Detached audio:** needs a capability and a foreground service; kept as the fallback.
+  - **Silence through an attached player:** see above.
+  - **Alarms / WorkManager / scheduled alerts:** not precise enough, or bring the tool forward
+    and turn the screen on at every bell.
+  - **Keeping the screen on instead:** sitting with the screen off is a core use.
 
 ## D5 — Bells vibrate, following the LightOS haptics setting
 - **Chosen:** each bell plays a matching `Alarm` vibration, one pulse per strike, only when
@@ -63,3 +71,25 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
 - **Chosen:** stepper values read "10 min session", "5 min chimes", "4 sec breaths", with no
   labels and no title bar on the setup screen (PR #6).
 - **Why:** fewer words on screen; the settings sit higher and the screen reads at a glance.
+
+## D7 — Sounds are WAV files
+- **Chosen:** 16-bit mono WAV for every bundled sound (2026-12-21).
+- **Why:**
+  - Light's build server refuses `.m4a`, which the sounds used to be. It takes only `.wav` and
+    `.mp3`.
+  - WAV keeps each file's exact length and start, which bell protection and the vibration timing
+    rely on, and doesn't compress the recordings a second time.
+- **Catch:** the sounds take about 9.5 MB instead of 1.3 MB.
+- **Rejected:**
+  - **MP3:** smaller, but adds a little silence at the start and a second lossy step.
+
+## D8 — Playback controls pause and stop the session
+- **Chosen:** the lock screen's pause, play and stop act on the whole session (2026-12-21).
+  The session screen has a matching PAUSE / RESUME button next to STOP.
+- **Why:** LightOS shows those buttons for any detached player (D4), so they should do what
+  they say.
+- **Catch:** disconnecting headphones, or another app playing, pauses the session too, and it
+  waits until it's resumed. That's how other audio behaves, and it keeps bells from suddenly
+  ringing through the speaker.
+- **Rejected:**
+  - **Carrying on through a pause:** the pause button then seems broken.

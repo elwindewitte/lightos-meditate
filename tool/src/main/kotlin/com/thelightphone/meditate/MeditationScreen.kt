@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.thelightphone.meditate.audio.SessionSounds
 import com.thelightphone.meditate.ui.ConfigContent
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
@@ -19,6 +20,11 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 @InitialScreen
 class MeditationScreen(sealedActivity: SealedLightActivity) :
     LightScreen<Unit, ConfigViewModel>(sealedActivity) {
+
+    // The tool was opened afresh. A session from an earlier activity may still be playing.
+    init {
+        SessionSounds.endLeftover()
+    }
 
     override val viewModelClass: Class<ConfigViewModel>
         get() = ConfigViewModel::class.java

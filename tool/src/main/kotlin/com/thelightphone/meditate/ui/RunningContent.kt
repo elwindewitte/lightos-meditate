@@ -20,6 +20,8 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 @Composable
 fun RunningContent(
     ui: RunningUi,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onStop: () -> Unit,
 ) {
     if (ui.finished) {
@@ -29,7 +31,7 @@ fun RunningContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         LightTopBar(
-            center = LightTopBarCenter.Text(ui.settings.mode.label),
+            center = LightTopBarCenter.Text(if (ui.paused) "Paused" else ui.settings.mode.label),
             modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
         )
 
@@ -42,8 +44,9 @@ fun RunningContent(
             if (ui.settings.mode == MeditationMode.BREATHE && ui.breathPhase != null) {
                 BreathingRing(
                     phase = ui.breathPhase,
-                    breathSeconds = ui.settings.breathSeconds,
-                    timeText = formatTime(ui.remainingSeconds),
+                    phaseLeftMs = ui.phaseLeftMs,
+                    paused = ui.paused,
+                    remainingSeconds = ui.remainingSeconds,
                 )
             } else {
                 FocusRing(
@@ -57,6 +60,11 @@ fun RunningContent(
         LightBottomBar(
             items = listOf(
                 LightBarButton.Text(text = "STOP", onClick = onStop),
+                if (ui.paused) {
+                    LightBarButton.Text(text = "RESUME", onClick = onResume)
+                } else {
+                    LightBarButton.Text(text = "PAUSE", onClick = onPause)
+                },
             ),
         )
     }
@@ -68,10 +76,4 @@ private fun completionMessage(ui: RunningUi): String {
         MeditationMode.BREATHE -> "breathing"
     }
     return "Session complete\n${ui.settings.durationMinutes} min of $activity"
-}
-
-fun formatTime(totalSeconds: Int): String {
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%02d:%02d".format(minutes, seconds)
 }

@@ -3,8 +3,8 @@
 ## What this is
 **Meditate** is a meditation timer and box-breathing guide for the Light Phone III. It is
 built on the Light SDK (a fork of `lightphone/light-sdk`, via the `elwindewitte/lightos-tool`
-template). It is fully local: all sounds are bundled, and it needs no keys, accounts, server,
-network or permissions.
+template). It is fully local: all sounds are bundled, and it needs no keys, accounts, server or
+network. Its only capability is `detached-audio`, so bells ring with the screen off.
 
 **Its one job:** a timed, distraction-free sit.
 
@@ -28,6 +28,9 @@ emulator.
 **Testing on the emulator** (things that cost time once):
 - Install with `./scripts/install-emulator.sh`, never a plain `:tool:installDebug`: the
   committed `serverPackage = "com.lightos"` can't reach the emulator's LightOS.
+- **The emulator doesn't freeze background tools; a real LP3 does**, about 10 seconds after the
+  screen goes off. Anything about the screen being off must be tested on the phone
+  (`adb logcat -b events | grep am_freeze`).
 
 **Read these before building** (they are the source of truth for the product):
 - `product/SPEC.md` — screens, flows and the visual language (for design).
@@ -396,7 +399,7 @@ Use the `lightContext` wrapper instead of a raw Context.
 - File types are allow-listed too (`builder/lightbuilder/allowlist.py`). Since 0.2.12 `.wav` and `.mp3` are
   allowed in `res/` and `assets/`, so a tool can bundle sounds. Other audio (`.ogg`, `.m4a`) is rejected.
   Local `check` doesn't test this; only `/review-tool` does.
-  Meditate's sounds are `.m4a`, so they must be converted before submitting.
+  Meditate's sounds are `.wav` for this reason (DECISIONS D7).
 
 ### Images & video (new, SDK 0.2.6)
 - `lightContext.media` → `LightMedia` (`sdk/client/.../LightMedia.kt`). Read-only access to the
@@ -698,9 +701,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
     hides previous/next from external controllers. This is a silent behavior change too.
   - **Bells and headphones** (SDK 0.2.14, Meditate): the session player uses `Music`, so
-    disconnecting headphones or Bluetooth mid-session now pauses it, silent bed included. The clock
-    keeps going and the next bell calls `play()` again, but with the bed stopped and the screen off
-    the phone may sleep and ring that bell late. Not handled or tested yet.
+    disconnecting headphones or Bluetooth pauses it, and the session pauses with it (DECISIONS D8).
   - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
     `onClick`, and `LightText` gained `lineHeight` before `color`. Named arguments and trailing
     lambdas are fine; positional calls get a compile error, so `check` catches them.

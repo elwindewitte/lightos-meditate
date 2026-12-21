@@ -88,11 +88,7 @@ fun FocusRing(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LightText(
-                text = formatTime(remainingSeconds),
-                variant = LightTextVariant.Title,
-                maxLines = 1,
-            )
+            TimeLeft(remainingSeconds, LightTextVariant.Title)
             if (chimesLeft != null) {
                 LightText(
                     text = chimesLabel(chimesLeft),
