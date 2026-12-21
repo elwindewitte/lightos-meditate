@@ -47,6 +47,8 @@ bin/
 ### Clanker ###
 .claude/*
 !.claude/commands/
+!.claude/scripts/
+!.claude/settings.json
 
 ### Python (builder/) ###
 __pycache__/

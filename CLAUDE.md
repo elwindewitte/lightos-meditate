@@ -109,9 +109,9 @@ kotlinx-serialization, kotlinx-io, `org.jetbrains.kotlinx:kotlinx-datetime`,
 `org.bouncycastle:bcprov-jdk18on` (crypto provider), `com.google.zxing:core`
 (barcode encode/decode), `org.sol4k:sol4k` (+ `tweetnacl`, `utilities` — Solana),
 `androidx.core:core-splashscreen`,
-`org.unifiedpush.android:connector`, `com.thelightphone.toolmanager` (added SDK 0.1.2 —
-the Tool Manager client/server libs, see below; since SDK 0.2.13 they come from JitPack as
-`com.github.lightphone.light-tool-manager`, also allowed), `androidx.media3`,
+`org.unifiedpush.android:connector`, `com.thelightphone.toolmanager` and
+`com.github.lightphone.light-tool-manager` (the Tool Manager client/server libs, from JitPack since
+0.2.13, see below), `androidx.media3`,
 `de.connect2x.trixnity:trixnity-client*` (Matrix chat SDK; added 0.2.0), and the LP3 keyboard
 (`com.thelightphone.lp3keyboard` / `com.github.lightphone:light-keyboard`, now v0.0.21).
 The exact
@@ -142,11 +142,11 @@ Use the `lightContext` wrapper instead of a raw Context.
   `"audio-dash"` (puts `media3-exoplayer-dash` on your classpath, at the SDK's media3
   version, for DASH streams) and `"cleartext-http"` (sets `usesCleartextTraffic="true"`
   so the tool can reach plain-`http://` servers, e.g. a NAS at `192.168.x`), and (added SDK
-  0.2.10) `"alerts"` (scheduled alerts, see "Scheduled alerts"). Docs:
+  0.2.10) `"alerts"` (scheduled alerts, see "Alerts" below). Docs:
   `docs/tool_metadata/README.md`. A capability generates
   its own permissions, so hand-writing one of those permissions is now a **build error**
   telling you to declare the capability instead. Don't list both. (Exception:
-  `POST_NOTIFICATIONS` comes with `alerts` but may also be declared on its own.)
+  `POST_NOTIFICATIONS`, which `alerts` generates but you may also list yourself.)
 - **Some permissions imply another one** (new, SDK 0.1.2): declaring
   `ACCESS_FINE_LOCATION` makes the plugin also emit `ACCESS_COARSE_LOCATION` into the
   generated manifest, because Android lint flags fine-without-coarse. You only list fine.
@@ -193,6 +193,17 @@ Use the `lightContext` wrapper instead of a raw Context.
     requests audio focus, so two players in one tool pause each other instead of mixing**
     — no volume or focus opt-out is exposed. Sequence sounds through one player, or bake
     overlaps into a single asset. Player calls run on the caller's thread: call from Main.
+  - **Player additions** (SDK 0.2.14): `playWhenReady` (stays `true` while buffering, unlike
+    `isPlaying`) and `playbackState` (`Idle`/`Buffering`/`Ready`/`Ended`) flows; `repeatMode`
+    (`LightRepeatMode.Off/One/All`); `volume` (0..1, this player only; it does **not** let two players mix,
+    each still takes audio focus); `deviceVolume` flow +
+    `setDeviceVolume()` (the phone's media volume); `setMediaQueue(items, startIndex,
+    startPositionMs)` to resume partway (a `seekTo` straight after goes to 0, because the duration
+    isn't known yet); bulk `addMediaItems` / `replaceMediaItems` (one queue update, use for shuffles).
+  - **Live radio titles** (SDK 0.4.3): `player.streamMetadata` → `LightStreamMetadata(title, url)?`,
+    the raw ICY fields from Icecast/SHOUTcast streams. To show the title on the lock screen of a
+    *detached* player, set `LightPlayerSpec(streamDisplay = LightStreamDisplay.IcyTitle)`
+    (default `Off`; must match when reconnecting, like usage and cache).
   - `LightMediaCache(name, sizeBytes)` in the spec gives streamed audio an on-disk LRU
     cache keyed by `LightAudioItem.id` (`sdk/client/.../audio/LightMediaCache.kt`). Reusing
     a cache name with a different size in one process throws `IllegalArgumentException`.
@@ -229,18 +240,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   `DetachedSessionState.kt`; rationale in `docs/design_decisions/detached_audio.md`.
 - Full worked reference: `examples/audio-demo/`.
 
-- **Player additions** (SDK 0.2.14): `playWhenReady` (stays `true` while buffering, unlike
-  `isPlaying`) and `playbackState` (`Idle`/`Buffering`/`Ready`/`Ended`) flows; `repeatMode`
-  (`LightRepeatMode.Off`/`One`/`All`); `volume` (0..1, this player only); `deviceVolume` flow and
-  `setDeviceVolume` (the phone's media volume); `setMediaQueue(items, startIndex, startPositionMs)`;
-  bulk `addMediaItems` / `replaceMediaItems`. Per-player volume does **not** let two players mix:
-  each still takes audio focus.
 - **`Music` and `Speech` now pause when headphones or Bluetooth disconnect** (SDK 0.2.14,
   `pausesWhenHeadphonesDisconnect` in `AudioTypes.kt`); `Alarm`/`VoiceCall` don't. There's no opt-out
   besides the usage. Nothing resumes it for you. See the Meditate note under the gotchas.
-- **Radio stream titles** (SDK 0.4.3): `player.streamMetadata` gives the raw ICY title/URL;
-  `LightPlayerSpec(streamDisplay = LightStreamDisplay.IcyTitle)` shows it on the lock screen
-  (detached only; part of the spec that must match on reconnect).
 
 ### NFC (new, Aug 2026)
 - Entry point mirrors audio: `val nfc = DefaultLightNfc(sealedActivity)`. Source:
@@ -280,10 +282,11 @@ Use the `lightContext` wrapper instead of a raw Context.
   LightOS app sets. **This is OS-side plumbing — there is no tool-facing wrapper yet.**
   Don't design around it until the SDK exposes something on `lightContext` / the screen API.
 
-### Bluetooth settings (SDK 0.4.7)
-- `openBluetoothSettings()` (`sdk/client/.../LightSettings.kt`), a top-level `suspend` function
-  returning `LightResult<Unit>`, opens LightOS on its Bluetooth screen. No permission. An older
-  LightOS that doesn't know the method answers with an error, so handle it.
+### Bluetooth settings (new, SDK 0.4.7)
+- `suspend openBluetoothSettings(): LightResult<Unit>` (top-level, `sdk/client/.../LightSettings.kt`)
+  opens LightOS on its Bluetooth screen, e.g. to pair headphones. No permission needed. It only
+  opens the screen: a tool can't list, pair or connect devices. An older LightOS returns an error,
+  so handle `LightResult.Error`.
 
 ### Location (new, Sep 2026 — SDK 0.1.2)
 - There is no `lightContext.location` wrapper. Location goes through the service-method
@@ -359,20 +362,24 @@ Use the `lightContext` wrapper instead of a raw Context.
   for something the user explicitly asked to be told about, like a timer they set or a
   download they started.
 
-### Scheduled alerts (new, SDK 0.2.10)
-- `lightContext.notifications.schedule(id, triggerAtMillis, title, text)` wakes the screen and
-  brings the tool forward at a set time, even when it isn't open, and survives a reboot. The same id
-  replaces the alert; `cancel(id)` drops it; `scheduledAlertIds` is a `StateFlow` of pending ids.
-  Source: `LightNotifications.kt`, `LightAlertScheduler.kt`. Worked reference:
-  `examples/ui-demo/.../UiDemoAlertsScreen.kt`. Docs: `sdk/client/README.md` §Notifications.
-- Needs `capabilities = ["alerts"]` (else `schedule` throws), which generates `USE_EXACT_ALARM`,
-  `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`. Still request `POST_NOTIFICATIONS` at runtime.
-- Override `suspend fun onAlert(alert: LightAlert): Boolean` on the entry point: `true` drops the
-  alert, `false` keeps it (a reboot delivers it again). **Call `alert.dismiss()` when the user is
-  done**, or LightOS brings the tool back every time the screen turns off. The alert has no sound or
-  vibration of its own.
-- Needs a LightOS version that supports tool alerts; older ones only post the notification. It uses
-  the wall clock (`System.currentTimeMillis()`), so a clock change moves it.
+### Alerts (new, SDK 0.2.10)
+- `lightContext.notifications.schedule(id, triggerAtMillis, title, text)` brings the tool forward at
+  a set time, even when it's closed and after a reboot (an alarm, a timer, a medication dose). Same `id`
+  replaces; `cancel(id)` drops it; `scheduledAlertIds` is a `StateFlow` of what's pending. Source:
+  `sdk/client/.../LightNotifications.kt`, `LightAlertScheduler.kt`.
+- Needs `capabilities = ["alerts"]` (`schedule` throws without it); it generates `USE_EXACT_ALARM`,
+  `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`. Still request `POST_NOTIFICATIONS` at runtime first,
+  or the alert can't bring the tool forward. `canPostNotifications()` / `canScheduleExactAlerts()` check.
+- Handle it in `override suspend fun onAlert(alert: LightAlert): Boolean` on your `@EntryPoint`:
+  `true` drops it (the default), `false` keeps it so a reboot delivers it again until `cancel(id)`.
+- **Always call `alert.dismiss()`** (or `cancel(id)`) when the user is done. Until then LightOS
+  reopens the tool every time the screen turns off. The lint warning `LightSdkAlertNeverDismissed`
+  catches a tool that never does.
+- An alert is silent and doesn't vibrate by itself: play sound or vibrate yourself from `onAlert`.
+- Needs a LightOS that supports tool alerts; older ones only show the notification.
+- The design ethos applies double: only for a time the user set themselves.
+- Worked reference: `examples/ui-demo/.../UiDemoAlertsScreen.kt`.
+- It uses the wall clock (`System.currentTimeMillis()`), so a clock change moves it.
 - Meditate doesn't use it: it needs extra permissions, which DECISIONS D1 rules out.
 
 ### Large heap (new, SDK 0.2.4)
@@ -386,10 +393,10 @@ Use the `lightContext` wrapper instead of a raw Context.
   (its `sdkVersion` picks the builder image), `tool/lighttool.toml`, `tool/build.gradle.kts` and
   `tool/src/main/`. Everything else is ignored and the tool is built against a pinned SDK, but
   you still need the rest to build locally. Don't delete these when trimming a repo.
-- **The builder refuses any file type not in `builder/lightbuilder/allowlist.py`**, and local
-  `check` doesn't test that; only `/review-tool` does. For audio in `assets/` and `res/` it takes
-  only `.wav` and `.mp3` (added SDK 0.2.12; before that, no audio at all). **`.m4a`, `.ogg` and
-  `.flac` are rejected.** Meditate's sounds are `.m4a`, so they must be converted before submitting.
+- File types are allow-listed too (`builder/lightbuilder/allowlist.py`). Since 0.2.12 `.wav` and `.mp3` are
+  allowed in `res/` and `assets/`, so a tool can bundle sounds. Other audio (`.ogg`, `.m4a`) is rejected.
+  Local `check` doesn't test this; only `/review-tool` does.
+  Meditate's sounds are `.m4a`, so they must be converted before submitting.
 
 ### Images & video (new, SDK 0.2.6)
 - `lightContext.media` → `LightMedia` (`sdk/client/.../LightMedia.kt`). Read-only access to the
@@ -452,18 +459,34 @@ Use the `lightContext` wrapper instead of a raw Context.
   now requires a `reason` string. Compile error if you used the old constructors.
 
 ### Text input & the LP3 keyboard
-- **Use `editText(title, text, …) { result -> }` from any screen** (SDK 0.2.9,
-  `LightScreen.kt`). It opens LightOS's keyboard app when there is one, otherwise an SDK editor on a
-  screen of its own. The result is `LightTextEditResult.Submitted(text)`, `BottomBarItem(text, item)`
-  or `Cancelled`. Options: `singleLine`, `autoCapitalize`, `password`, `submitLabel`/`submitIcon`,
-  bottom bar items. Pair it with `LightTextField`. `lightContext.textEntry` is the lower level (large
-  text as files); it throws `ActivityNotFoundException` when there's no keyboard app.
-- `LightTextInputEditor` is the composable underneath; only use it when the editor must live in your
-  own layout. The keyboard view model is keyed by `editorKey` (a fresh one per composition by
-  default), no longer by title. `initialCaps` is gone: `autoCapitalize` replaces it and is **on by
-  default**.
-- `LightTextInputEditor` gained `leftBottomBarItem` / `rightBottomBarItem` (SDK 0.1.2) if
-  you need controls either side of SUBMIT. Pass neither and the bar is unchanged.
+- **Use `editText(...)` for text entry** (new, SDK 0.2.9; Light asks every tool to use it). Call it
+  from any screen, from the tap that starts the edit:
+  `editText(title = "Name", text = name) { result -> if (result is LightTextEditResult.Submitted) … }`.
+  Other results: `BottomBarItem(text, item)` and `Cancelled`. Options: `singleLine`,
+  `autoCapitalize`, `password`, `submitLabel`/`submitIcon`, `leftBottomBarItem`/`rightBottomBarItem`,
+  `showBackButton`. Pair it with `LightTextField`, the read-only field you tap. Source:
+  `sdk/client/.../LightScreen.kt`, `textentry/LightEditText.kt`; docs: `sdk/client/README.md` §Text
+  entry; examples: `examples/ui-demo/.../UiDemoTextInputScreen.kt`, `examples/weather/`.
+- **Why:** Light is moving the keyboard into its own app that LightOS updates separately, so new
+  languages and features reach every tool without a rebuild
+  (https://github.com/orgs/lightphone/discussions/335). `editText` opens that app when LightOS says it
+  exists, and otherwise shows the embedded keyboard on a screen of its own. A tool must be built on
+  SDK 0.2.9+ to get this; Light asked for 0.2.14 or newer (email, Dec 2026). As of that email the
+  keyboard app wasn't on phones yet. To test it on the emulator, install the Lp3Keyboard app from
+  `lightphone/light-keyboard` next to your tool.
+- **`autoCapitalize` is on by default** and capitalizes each sentence, first letter included. Pass
+  `false` for anything where case matters: URLs, usernames, codes, search terms. `password = true`
+  shows dots, is single line and never capitalizes.
+- Coming back from the editor fires `willShow`/`onScreenShow` again, so a screen that refreshes there
+  refreshes after every edit (the weather example skips that one refresh).
+- `LightTextInputEditor` still works and also opens the keyboard app when there is one. Use it
+  directly only if the editor must live inside your own layout. Then each editor **must** be its own
+  `LightScreen` (owning its own ViewModelStore), and give each a distinct `editorKey` if you set one: the
+  keyboard view model is cached by it, so a shared key leaves later editors unresponsive. A
+  `LightBarButton.Icon` (a painter) in the bottom bar forces the embedded keyboard, in `editText` too;
+  use `Text` or `LightIcon`.
+- `lightContext.textEntry` (`LightTextEntry`) is the low-level route (own buttons, large text as a
+  file). It has no fallback: it throws `ActivityNotFoundException` when there's no keyboard app.
 - SDK 0.2.0 UI additions: `LightText(strikethrough = true)` (combines with `underline`), and
   `LightTextField(labelModifier = …, underlineStyleOverrides = LightTextFieldUnderlineStyle(
   widthFraction, thickness, color))` — any `null` falls back to the SDK default.
@@ -473,7 +496,7 @@ Use the `lightContext` wrapper instead of a raw Context.
 - **`LightText(monospace = true)` no longer switches font** (on SDK main after the `v0.2.3` tag, commit `698a965`): it keeps the normal
   typeface and enables tabular figures (`tnum`), so digits line up but letters are proportional.
 - **The dictation (voice) key is now hidden by default** (SDK 0.1.2) — the LP3 keyboard
-  doesn't support it (still true at SDK 0.4.7). `defaultKeyboardOptions()` sets `displayVoice = false`,
+  didn't support it as of v0.0.19 (still off by default in SDK 0.4.7). `defaultKeyboardOptions()` sets `displayVoice = false`,
   and `rememberKeyboardOptions(allowDictationKey = true)` is the opt-in. Don't offer
   dictation in your UI copy unless you've checked it actually works.
 
@@ -492,8 +515,9 @@ Use the `lightContext` wrapper instead of a raw Context.
   `build.gradle.kts` *publishing* config, which a tool never uses.
 - Build APK: `./gradlew :tool:assembleDebug` → `tool/build/outputs/apk/debug/tool-debug.apk`.
   `/create-apk` does this as a phone build and saves a copy named
-  `<toolName>-<versionName>-<commit>.apk` (`-dirty-<time>` added for uncommitted work) in `.context/apk/` or `~/Downloads`. It asks
-  which one before it builds, and whether to build again after every commit in the session.
+  `<toolName>-<versionName>-<commit>.apk` (`-dirty-<time>` added for uncommitted work) in `.context/apk/` and/or `~/Downloads`. It asks
+  which (one or both, and/or installed on the phone over adb, see "Installing on the phone over
+  USB" below) before it builds, and whether to build again after every commit in the session.
 - Validate: `./gradlew check` (runs the plugin's dependency/source guardrails). Since
   SDK 0.1.2 any module's `check` also runs the **plugin's own** test suite via the included
   build (`build.gradle.kts` `dependsOn(gradle.includedBuild("plugin").task(":check"))`), so
@@ -513,30 +537,77 @@ Use the `lightContext` wrapper instead of a raw Context.
   higher `versionCode` than the last. Questions: tools@thelightphone.com. Signing/trust
   design: `docs/tool_signing/`. The signer/trust-bundle code (`signer/`, `sdk/trust`) is
   Light-side infrastructure — nothing for a tool to call.
-- **Installing your own build on a real LP3 works since LightOS version 610**, through the
-  **Tool Manager** (Settings > Developer > Tool Manager on the phone). Full instructions:
-  `docs/sideloading/README.md`. Not yet tried with Meditate. In short:
-  - Plug the phone into the computer with USB, and turn on developer mode for it on
-    https://dashboard.thelightphone.com. Open the `.local` URL the phone shows and enter the pairing
-    code (it changes every 30 seconds).
-  - Upload the SHA-256 fingerprint of your signing key to `Developer > Developer Keys` as a text file
-    (`docs/sideloading/light_debug_signing_key.txt` is the one for the SDK's bundled development key).
-    Anything signed with an uploaded key is trusted on that phone, and the bundled key is public, so
-    know what you're allowing. Then upload the APK under `Upload Tools`.
-  - It must be a phone build (`serverPackage = "com.lightos"`, see `/create-apk`), its `versionCode`
-    not lower than the installed one, and signed with the same key as the installed one. So a
-    sideloaded build must be uninstalled before the Tool Library version can go on.
-  - Or skip the browser: `./gradlew :tool:uploadTool -Pdevice.ip=<ip> -Pdevice.token=<hex key>`
-    (`device.port` defaults to 54449, `device.timeoutSeconds` to 60). `device.token` is a 64-char hex
-    string (`openssl rand -hex 32`) uploaded to `Authentication` first; it opens the whole Tool
-    Manager API, so keep it secret. For the emulator, `adb forward tcp:54449 tcp:54449` first.
-- **Tool trust** (SDK 0.3.0–0.4.2) is LightOS deciding which tools it lets in: approved by Light,
-  any Light build, or everything. It's all server side (`docs/tool_signing/install_policy.md`), with
-  nothing for a tool to call. What a tool can notice: a refused tool gets an error from
-  `callRemoteServiceMethod` instead of an answer, so always handle `LightResult.Error`. Approval is
-  per tool: once approved, every Light-built version of it is allowed.
+- **Installing on the phone over USB (adb) works** (found 2026-11-18 on a retail LP3): turn on
+  Android developer options and USB debugging on the phone, plug it in, accept the "Allow USB
+  debugging?" prompt, and it shows in `adb devices -l` as `model:LightPhoneIII device:TLP301`.
+  Then `adb -s <serial> install -r <apk>` with a normal phone build (`serverPackage =
+  "com.lightos"`, no emulator flag). `/create-apk` does this when you pick "Phone (USB)".
+  - Local debug builds are all signed with the SDK's dev key in the repo (`sdk/keys/lightsdk-dev.jks`,
+    `tool/build.gradle.kts` `lightsdkDev`), the same on every Mac. If the phone already has the
+    tool signed with another key (a build from Light's dashboard), `install -r` fails with
+    `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, and the only way past it is `adb uninstall <id>`, which
+    **deletes the tool's data on the phone**. Ask before doing it.
+  - A debug build is debuggable, so `adb exec-out run-as <id> cat files/…` reads the tool's
+    private files without root, e.g. to copy a tool's own log files off the phone.
+  - The emulator also shows in `adb devices` (`emulator-5554`). A phone build doesn't talk to
+    the emulator's LightOS, so never send a phone build there; pass `-s <serial>` every time.
+- **The Tool Manager route to real LP3 hardware shipped in LightOS 610** (per
+  `docs/sideloading/README.md`; not tried here yet). It's a web UI served by the phone that accepts
+  an APK upload and installs it. Older LightOS can't do it; adb (above) works either way.
+  - On a real phone it runs **over the USB cable**, not WiFi: Settings > Developer > Tool Manager,
+    open the `.local` URL it shows in the computer's browser, and type the pairing code (it changes
+    every 30 seconds).
+  - It also needs developer mode enabled for the phone on
+    https://dashboard.thelightphone.com, and the SHA-256 fingerprint of your signing key
+    uploaded into the Tool Manager's `Developer Keys` browser. Uploading a key marks
+    anything signed with it as trusted on that device — only your own keys.
+  - Once set up, `./gradlew :tool:uploadTool -Pdevice.ip=<ip> -Pdevice.token=<hex key>`
+    assembles the debug APK, pushes it, and waits for the device to confirm the install
+    (`device.port` defaults to 54449, `device.timeoutSeconds` to 60). Requests are
+    HMAC-signed, so `device.token` must be a 64-char hex string (`openssl rand -hex 32`)
+    that you uploaded to the Tool Manager's `Authentication` browser first — not a password.
+    Against the emulator, `adb forward tcp:54449 tcp:54449` first and keep the default IP.
+  - The SDK's bundled dev key has a ready-made fingerprint file,
+    `docs/sideloading/light_debug_signing_key.txt`. That key is public, so trusting it trusts
+    anything anyone signs with it.
+  - The APK must be a phone build (`serverPackage = "com.lightos"`) with a `versionCode` not lower
+    than the installed one, signed with the same key. So a sideloaded build must be uninstalled
+    before the Tool Library version can go on. `device.token` opens the whole Tool Manager API:
+    keep it secret.
+- **Tool trust** (SDK 0.3.0, enforced by LightOS, nothing for a tool to call): the phone's Allowed
+  Tools setting decides what may install. Light can approve a tool (every Light-built build with the
+  same id and signing key counts, since 0.4.0) or purge one by id, which uninstalls it. An
+  installed tool that stays unchanged keeps working if approval lapses, but an *update* is checked
+  again. If `callRemoteServiceMethod` returns errors for everything, suspect this setting. In the
+  emulator it's off unless you turn on "Enable tool trust". Docs: `docs/tool_signing/install_policy.md`.
 - Full-fidelity testing (permissions, service binding) runs on the LightOS emulator set
   up as a system app — see `docs/system_app/`.
+- **The emulator is shared, so it has a queue.** Every `lightos-*` workspace drives the same
+  emulator (`emulator-5554`), and two sessions at once tap into each other's tests. Two hooks
+  in `.claude/settings.json` run `.claude/scripts/emulator-queue` so this sorts itself out:
+  - A Bash command that drives the emulator (`adb …` other than `adb devices`/`version`, or
+    `gradlew` `install*`/`uploadTool`/`connected*`, abbreviations like `iD` included, and
+    `scripts/install-emulator.sh`) takes it if
+    it's free. If another workspace has it, the command is refused with your place in the queue.
+    Then run `.claude/scripts/emulator-queue wait` with `run_in_background: true`, do other work,
+    and retry when it exits. It gives up after 25 minutes (background commands are stopped at 30);
+    run it again within 3 minutes to keep your place. Don't get around the queue with another
+    route to the emulator. Text in quotes or heredocs (commit messages, PR bodies) doesn't count.
+  - The emulator is given back when your turn ends, or once your background emulator commands
+    finish if any are still running. To keep it longer, e.g. while the user tests by hand, run
+    `emulator-queue hold [minutes]` (default 30) and `emulator-queue release` after.
+  - `emulator-queue status` shows who has it and who's waiting. `clear` empties a stuck queue.
+    Any tool call keeps your turn alive. A holder with no tool calls for 15 minutes and nothing
+    running on the emulator is dropped, so a crashed session can't block the rest.
+  - The owner is the workspace the script lives in, so every session in one workspace counts as
+    one. State lives in `~/.cache/lightos-emulator-queue/`, shared by every repo that has the script.
+  - adb aimed at a real phone (`adb -d`, or `-s`/`ANDROID_SERIAL` with a non-emulator serial) isn't
+    queued.
+  - Once it's yours, reinstall your build first: another workspace of the same tool installs the
+    same package (use `adb install -r -d` if its `versionCode` is higher). Only touch your own
+    package, and don't `logcat -c` (filter by `--pid` or `-T` instead).
+  - It only sees Claude's tool calls. A person in a terminal, or a Conductor Run script, isn't
+    queued; run `emulator-queue hold` first if that matters.
 
 ## Staying current with the SDK
 - Two independent, self-contained sync commands keep a repo current. Each one adds its
@@ -632,16 +703,19 @@ Use the `lightContext` wrapper instead of a raw Context.
     disconnecting headphones or Bluetooth mid-session now pauses it, silent bed included. The clock
     keeps going and the next bell calls `play()` again, but with the bed stopped and the screen off
     the phone may sleep and ring that bell late. Not handled or tested yet.
-  - **The activity survives configuration changes** (SDK 0.4.6): the generated manifest sets
-    `configChanges`, so a change in font size, density, theme or locale recomposes instead of
-    restarting the tool. Don't cache sizes in `remember { }` without the size as a key.
-  - **Editor parameter renamed** (SDK 0.2.9): `LightTextInputEditor(initialCaps = …)` is now
-    `autoCapitalize`, on by default. The rename is a compile error, but the new default is silent:
-    pass `autoCapitalize = false` for usernames, URLs and codes. `TextInputKeyboardCallback` was
-    deleted from `sdk/ui`.
   - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
     `onClick`, and `LightText` gained `lineHeight` before `color`. Named arguments and trailing
     lambdas are fine; positional calls get a compile error, so `check` catches them.
+  - **`initialCaps` is gone** (SDK 0.2.9): `LightTextInputEditor(initialCaps = …)` became
+    `autoCapitalize`, a compile error, so `check` catches it. **The silent half:** the default went from
+    off to *on*, for every sentence. An editor that never set it now capitalizes, which breaks
+    URLs, usernames and codes. Check every text field after this sync, and move it to `editText`.
+    `TextInputKeyboardCallback` was deleted from `sdk/ui`.
+  - **Rotation, font-size and theme changes no longer restart the tool** (SDK 0.4.6): the generated
+    activity handles config changes itself. A tool that relied on being recreated won't be. A
+    `remember` or `pointerInput(Unit)` that captured a size needs that size as its key.
+  - **SDK modules `:sdk:digest`, `:sdk:trust-apksig`, `:sdk:trust-android-validation` are new** (0.3.0),
+    listed in `settings.gradle.kts`. Take upstream's version of that file if it conflicts.
   - **Squash-merged sync PRs make the next sync conflict.** A squash merge copies the SDK
     changes into `main` without the upstream history, so the next `/sync-sdk` replays them and
     conflicts wherever upstream later touched the same lines (`gradle.properties` `sdkVersion`,
