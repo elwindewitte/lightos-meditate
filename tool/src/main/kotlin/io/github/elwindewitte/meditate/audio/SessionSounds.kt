@@ -1,4 +1,4 @@
-package com.thelightphone.meditate.audio
+package io.github.elwindewitte.meditate.audio
 
 import com.thelightphone.sdk.LightVibrationUsage
 import com.thelightphone.sdk.LightVibrationWaveform

@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint

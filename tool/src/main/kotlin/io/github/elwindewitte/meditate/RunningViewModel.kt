@@ -1,9 +1,9 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import android.os.SystemClock
 import androidx.lifecycle.viewModelScope
-import com.thelightphone.meditate.audio.SessionSounds
-import com.thelightphone.meditate.audio.Sound
+import io.github.elwindewitte.meditate.audio.SessionSounds
+import io.github.elwindewitte.meditate.audio.Sound
 import com.thelightphone.sdk.LightVibrator
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SimpleLightScreen

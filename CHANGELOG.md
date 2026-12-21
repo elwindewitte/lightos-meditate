@@ -19,6 +19,12 @@ when its PR is merged. Write for the user: what they'll notice, not which file c
 - **<Summary>.** <What was wrong, and what happens now.>
 -->
 
+## 0.3.1 — unreleased
+
+### Improved
+- **Tidied up inside for the Tool Library.** The code now uses the same name as the tool id.
+  Nothing changes in how Meditate looks or works.
+
 ## 0.3.0 — 2026-12-21
 
 Milestone 3: ready for the Light Tool Library.

@@ -18,10 +18,9 @@ between sessions.
 guided talks or music; accounts, sync or any network use; extra permissions (DECISIONS D1).
 Ask before adding anything beyond this scope.
 
-**Status:** milestone 3 (Ready for the Tool Library) (`product/ROADMAP.md`), version 0.3.0,
-not yet released. The tool lives in `tool/src/main/kotlin/com/thelightphone/meditate/` (the
-Kotlin package predates the id convention and is independent of the id,
-`io.github.elwindewitte.meditate`). Sounds are bundled under `tool/src/main/assets/sounds/`.
+**Status:** milestone 3 (Ready for the Tool Library) (`product/ROADMAP.md`), version 0.3.1,
+not yet released. The tool lives in `tool/src/main/kotlin/io/github/elwindewitte/meditate/` (the
+Kotlin package matches the id, `io.github.elwindewitte.meditate`). Sounds are bundled under `tool/src/main/assets/sounds/`.
 Both modes, recorded bells, vibration and the completion page are built and checked on the
 emulator.
 

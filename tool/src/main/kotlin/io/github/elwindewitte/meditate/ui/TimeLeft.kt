@@ -1,4 +1,4 @@
-package com.thelightphone.meditate.ui
+package io.github.elwindewitte.meditate.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable

@@ -1,4 +1,4 @@
-package com.thelightphone.meditate.ui
+package io.github.elwindewitte.meditate.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOut
@@ -18,7 +18,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.thelightphone.meditate.BreathPhase
+import io.github.elwindewitte.meditate.BreathPhase
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToSp

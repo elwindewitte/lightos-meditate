@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -8,7 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
-import com.thelightphone.meditate.ui.RunningContent
+import io.github.elwindewitte.meditate.ui.RunningContent
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.audio.DefaultLightAudio

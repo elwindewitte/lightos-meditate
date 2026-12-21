@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
