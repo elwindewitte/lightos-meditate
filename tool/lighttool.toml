@@ -3,9 +3,10 @@ id = "io.github.elwindewitte.meditate"
 label = "Meditate"
 versionCode = 2
 versionName = "0.3.0"
-# No permissions needed: sounds are bundled assets played by the SDK player.
 permissions = []
-capabilities = []
+# Plays bells from a foreground service. Without it LightOS freezes the tool about ten
+# seconds after the screen goes off, and bells ring late or not at all (DECISIONS D4).
+capabilities = ["detached-audio"]
 # Must stay "com.lightos": CI and Light's tool-library build server use it as-is.
 # For the LightOS emulator, run scripts/install-emulator.sh, which swaps in
 # "com.thelightphone.sdk.emulator" for that build only.

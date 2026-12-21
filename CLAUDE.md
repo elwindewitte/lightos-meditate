@@ -3,8 +3,8 @@
 ## What this is
 **Meditate** is a meditation timer and box-breathing guide for the Light Phone III. It is
 built on the Light SDK (a fork of `lightphone/light-sdk`, via the `elwindewitte/lightos-tool`
-template). It is fully local: all sounds are bundled, and it needs no keys, accounts, server,
-network or permissions.
+template). It is fully local: all sounds are bundled, and it needs no keys, accounts, server or
+network. Its only capability is `detached-audio`, so bells ring with the screen off.
 
 **Its one job:** a timed, distraction-free sit.
 
@@ -28,6 +28,9 @@ emulator.
 **Testing on the emulator** (things that cost time once):
 - Install with `./scripts/install-emulator.sh`, never a plain `:tool:installDebug`: the
   committed `serverPackage = "com.lightos"` can't reach the emulator's LightOS.
+- **The emulator doesn't freeze background tools; a real LP3 does**, about 10 seconds after the
+  screen goes off. Anything about the screen being off must be tested on the phone
+  (`adb logcat -b events | grep am_freeze`).
 
 **Read these before building** (they are the source of truth for the product):
 - `product/SPEC.md` — screens, flows and the visual language (for design).

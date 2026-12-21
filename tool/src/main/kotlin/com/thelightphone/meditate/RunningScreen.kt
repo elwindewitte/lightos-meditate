@@ -18,9 +18,9 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 
 /**
  * An active session, then its completion page. Popped (returning to config) when the
- * user taps STOP or closes the completion page, presses the hardware back button, or
- * leaves the tool (or the screen sleeps) after the session has finished. Popping
- * destroys the ViewModel, which releases audio.
+ * user taps STOP (here or on the lock screen) or closes the completion page, presses the
+ * hardware back button, or leaves the tool (or the screen sleeps) after the session has
+ * finished. Popping destroys the ViewModel, which releases audio.
  */
 class RunningScreen(
     sealedActivity: SealedLightActivity,
@@ -33,7 +33,8 @@ class RunningScreen(
     override val viewModelClass: Class<RunningViewModel>
         get() = RunningViewModel::class.java
 
-    override fun createViewModel(): RunningViewModel = RunningViewModel(settings, audio, vibrator)
+    override fun createViewModel(): RunningViewModel =
+        RunningViewModel(settings, audio, vibrator, onStopped = { goBack() })
 
     // Once a finished session has been left, coming back starts at the setup screen.
     // A session still running when the tool is left keeps going, and is popped once it

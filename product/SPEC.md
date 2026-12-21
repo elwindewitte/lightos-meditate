@@ -54,6 +54,8 @@ No top bar: the settings start at the top of the screen.
   at the end. Bells vibrate with their strikes, if haptics are on in LightOS.
 - The screen stays on from the start bell until the end bell has rung out. If the phone
   sleeps anyway, bells still ring on time.
+- While the screen is off, LightOS shows "Meditate" with its own playback buttons on the lock
+  screen. Pause, then stop, ends the session.
 - STOP or the back button ends the session at once and returns to Setup. Leaving the tool
   mid-session keeps it running.
 

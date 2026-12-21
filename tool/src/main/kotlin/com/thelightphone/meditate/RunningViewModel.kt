@@ -40,9 +40,11 @@ class RunningViewModel(
     private val settings: MeditationSettings,
     audio: LightAudio,
     vibrator: LightVibrator,
+    /** Ends the session: the user pressed stop on the lock screen. */
+    onStopped: () -> Unit,
 ) : LightViewModel<Unit>() {
 
-    private val sounds = SessionSounds(audio, vibrator, viewModelScope)
+    private val sounds = SessionSounds(audio, vibrator, viewModelScope, onStopped)
     private var sessionJob: Job? = null
 
     private val _ui = MutableStateFlow(
@@ -66,7 +68,7 @@ class RunningViewModel(
     }
 
     // No onAppPause override: when the screen sleeps the session keeps running, and
-    // the silent bed in SessionSounds keeps it ringing bells on time.
+    // the playback service behind SessionSounds keeps the tool from being frozen.
 
     private var leaveJob: Job? = null
 
@@ -107,6 +109,7 @@ class RunningViewModel(
         // Bell vibrations follow the user's LightOS haptics setting. Wait briefly for
         // it before the start bell; if LightOS doesn't answer in time, vibrate.
         sounds.vibrationEnabled = withTimeoutOrNull(HAPTICS_LOOKUP_MS) { refreshHapticsEnabled() } ?: true
+        sounds.awaitReady()
         // Elapsed time since boot: it only moves forward, and keeps counting in deep
         // sleep, so changing the phone's clock can't move the session.
         val startAt = SystemClock.elapsedRealtime()
@@ -162,6 +165,7 @@ class RunningViewModel(
         // The completion page stays until it's closed or the tool is left; after the
         // end bell, let the screen sleep as usual.
         sounds.awaitQuiet(maxMs = END_BELL_MAX_MS)
+        sounds.stop()
         _keepScreenOn.value = false
     }
 

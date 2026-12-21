@@ -11,7 +11,8 @@ LP3 tool (Compose, Light SDK)
  ├─ Bells & cues ──► LightAudio player (one), bundled assets/sounds/*.wav
  └─ Vibration ─────► sealedActivity.vibrator, gated by the LightOS haptics setting
 ```
-No keys, accounts, servers or network use. The entry point (`MeditationEntryPoint`) has
+No keys, accounts, servers or network use. The `detached-audio` capability adds the two
+foreground-service permissions; there is nothing for the user to grant. The entry point (`MeditationEntryPoint`) has
 nothing to bootstrap.
 
 ## `lighttool.toml`
@@ -19,7 +20,7 @@ nothing to bootstrap.
 id = "io.github.elwindewitte.meditate"
 label = "Meditate"
 permissions = []
-capabilities = []
+capabilities = ["detached-audio"]
 ```
 
 ## Code layout
@@ -45,16 +46,24 @@ capabilities = []
   (`refreshHapticsEnabled()`); if there's no answer, bells vibrate.
 
 ## Sound
-- **One player** (`LightPlayerSpec()` defaults). Every SDK player takes audio focus, so two
+- **One player**, detached (`LightAudioPlayback.Detached`). Every SDK player takes audio focus, so two
   would pause each other (D3). Sounds are sequenced: each `play()` replaces the queue.
 - **Bell protection:** a breath cue arriving while a bell is still ringing (its
   `protectMs`) is skipped, so a bell is never cut off.
 - **Start bell with cues:** in Breathe with cues on, the start bell's file has the opening
   breath cues mixed in, one file per pace (`chime_low_breathe_{2..6}s.wav`). The live cues
   they replace fall inside its `protectMs` and are skipped.
-- **Silent bed:** each sound is queued ahead of enough 60s `silence.wav` items to cover the
-  rest of the session. Keeping playback going keeps the process awake enough to ring the next
-  bell on time with the screen off (D4). **Verify** on a real LP3: tested on the emulator only.
+- **Detached playback + silent bed:** LightOS freezes a tool about 10 seconds after the screen
+  goes off, and a frozen tool can't ring. A detached player plays from a foreground service,
+  which isn't frozen, but only while it plays. So each sound is queued ahead of enough 60s
+  `silence.wav` items to cover the rest of the session (D4). Checked on an LP3 (LightOS 610,
+  2026-12-21): a 3 min session with the screen off from the start rang every bell on time.
+- **The service outlives the tool's handle**, so `SessionSounds` stops it and empties the queue
+  after the end bell and on release. The session clock waits (up to 3s) for it to connect.
+- **Lock screen:** LightOS shows the session as playing "Meditate". Pause can't be told apart
+  from a headphone disconnect, so the first pause only cuts the sound short and the silence
+  restarts; a second one before the next sound holds until that sound. Stop (shown while
+  paused) ends the session. Previous can ring the last bell again.
 - **Headphones or Bluetooth disconnecting** makes the SDK pause a `Music` player, silent bed
   included. `SessionSounds` sees `playWhenReady` turn off and starts the bed again, at most once
   per sound. The SDK doesn't say *why* it paused, and it does the same when another app starts
@@ -71,9 +80,7 @@ DataStore keys `mode`, `duration_minutes`, `interval_minutes`, `breath_seconds`,
 losing the settings just restores the defaults.
 
 ## Risks (settle early)
-1. **Bells on time with the screen off on real hardware.** The silent-bed approach is only
-   proven on the emulator. Test on an LP3 once sideloading or a Tool Library build is
-   possible. Fallback: a detached player (`capabilities = ["detached-audio"]`) runs in a
-   foreground service.
+1. **Long sessions on battery.** Bells with the screen off are proven on an LP3 for 3 minutes on
+   USB power. Still to do: 30-60 minutes, unplugged and lying still.
 2. **Vibration lag on the LP3's slow motor.** The 90ms offset was measured on the emulator.
    Check that the buzz still lines up with the strike on the phone.

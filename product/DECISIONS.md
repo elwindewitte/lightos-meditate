@@ -40,15 +40,23 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
   - **Synthesized tones (`AudioTrack`, PR #1):** a raw Android API the guardrail doesn't
     allow once the SDK had an audio player; and recordings sound better.
 
-## D4 — Keep time with the screen off via a silent audio bed
-- **Chosen:** queue silence after each sound for the rest of the session.
-- **Why:** ongoing playback keeps the tool alive and its clock running after the screen
-  sleeps, with no extra permission or capability.
-- **Catch:** proven on the emulator only (see ARCHITECTURE risk 1).
+## D4 — Keep time with the screen off via detached audio and a silent bed
+- **Chosen:** play through the SDK's detached player (a foreground service), and queue silence
+  after each sound for the rest of the session. Changed 2026-12-21; before, it was the silence
+  alone.
+- **Why:**
+  - On a real LP3 the silence alone failed: LightOS froze Meditate 10 seconds after the screen
+    went off, so a 1:00 bell rang at 1:30 (when the tool was opened) and the end bell didn't ring.
+    The emulator never showed this.
+  - The service is only protected while it plays, so the silence is still needed.
+- **Catch:** needs the `detached-audio` capability, which adds two foreground-service permissions
+  (no prompt, no network, no user data), an agreed exception to D1. LightOS shows "Meditate" with
+  playback buttons on the lock screen during a session.
 - **Rejected:**
-  - **Alarms / WorkManager:** not precise enough for bells on the second, and alarms need
-    raw Android APIs.
-  - **Detached audio:** needs a capability and a foreground service; kept as the fallback.
+  - **Silence through an attached player:** see above.
+  - **Alarms / WorkManager / scheduled alerts:** not precise enough, or bring the tool forward
+    and turn the screen on at every bell.
+  - **Keeping the screen on instead:** sitting with the screen off is a core use.
 
 ## D5 — Bells vibrate, following the LightOS haptics setting
 - **Chosen:** each bell plays a matching `Alarm` vibration, one pulse per strike, only when

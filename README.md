@@ -18,7 +18,8 @@ expands and contracts with your breath.
   them with the screen off. The vibration follows your LightOS haptics setting.
 - **Keeps time with the screen off.** Bells still ring on time after the phone sleeps.
 - **Remembers your settings** between sessions.
-- **No permissions, no network, no accounts.** All sounds come bundled with the tool.
+- **No network, no accounts, nothing to allow.** All sounds come bundled with the tool. The one
+  extra it declares lets bells keep playing while the screen is off.
 
 ## Status
 Meditate is in development, at version 0.3 (getting ready for the Light Tool Library).
