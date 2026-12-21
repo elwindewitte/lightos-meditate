@@ -40,8 +40,8 @@ emulator.
   `0.N.0` (DECISIONS D2). When a milestone starts, bump `versionName` to the next minor version and
   `versionCode` by one in `tool/lighttool.toml`, and open a `## 0.N.0 — unreleased` section at
   the top of `CHANGELOG.md`. Date it with the day (UTC) the PR that ships it is merged, and start that PR's title with
-  the version (`0.3.0: …`); if the date is missed,
-  `/create-pr` dates it on the next PR and opens the next version. Anything shipped between
+  the version (`0.3.0: …`); merging it dates and tags the version (`tool-release.yml`). If that fails,
+  `/create-pr` catches it on the next PR. Anything shipped between
   milestones is a `0.N.x` patch. **1.0.0 is the MVP**: the daily-use milestone done, no new
   features in it. From 1.0.0 on, plain semver. Shipped versions are tagged `meditate-vX.Y.Z`.
   `versionCode` must rise with every build, never repeat.
