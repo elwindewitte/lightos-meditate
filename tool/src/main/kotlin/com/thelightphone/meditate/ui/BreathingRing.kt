@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import com.thelightphone.meditate.BreathPhase
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import kotlinx.coroutines.withContext
 
@@ -28,6 +30,10 @@ import kotlinx.coroutines.withContext
 // (880px) expanded. The animation eases the diameter between these two endpoints.
 private const val MIN_DIAMETER_UNITS = 15f
 private const val MAX_DIAMETER_UNITS = 22f
+
+// The SDK's Title style (115) crowds the contracted ring and Subtitle (52) is lost in the
+// expanded one, so the phase label is Title at a size in between.
+private const val PHASE_TEXT_SIZE = 80f
 
 /**
  * LightOS runs with the system animator duration scale at 0 (no OS-level animations), which
@@ -85,9 +91,13 @@ fun BreathingRing(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LightText(
+            BasicText(
                 text = phase.label,
-                variant = LightTextVariant.Title,
+                style = LightThemeTokens.typography.title.copy(
+                    color = ringColor,
+                    fontSize = PHASE_TEXT_SIZE.designVerticalPxToSp(),
+                    lineHeight = (PHASE_TEXT_SIZE * 1.1f).designVerticalPxToSp(),
+                ),
                 maxLines = 1,
             )
             LightText(
