@@ -46,7 +46,7 @@ fun RunningContent(
                     phase = ui.breathPhase,
                     phaseLeftMs = ui.phaseLeftMs,
                     paused = ui.paused,
-                    timeText = formatTime(ui.remainingSeconds),
+                    remainingSeconds = ui.remainingSeconds,
                 )
             } else {
                 FocusRing(
@@ -76,10 +76,4 @@ private fun completionMessage(ui: RunningUi): String {
         MeditationMode.BREATHE -> "breathing"
     }
     return "Session complete\n${ui.settings.durationMinutes} min of $activity"
-}
-
-fun formatTime(totalSeconds: Int): String {
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%02d:%02d".format(minutes, seconds)
 }

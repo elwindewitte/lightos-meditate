@@ -33,7 +33,7 @@ capabilities = ["detached-audio"]
   pops it only once the end bell has rung out.
 - `MeditationSettings` — the settings, their preset lists and labels, and DataStore keys.
 - `audio/SessionSounds` — the one player, bell protection, silent bed and vibration.
-- `ui/` — `ConfigContent`, `RunningContent`, `StepperRow`, `FocusRing`, `BreathingRing`.
+- `ui/` — `ConfigContent`, `RunningContent`, `StepperRow`, `FocusRing`, `BreathingRing`, `TimeLeft`.
 
 ## Session clock
 - `RunningViewModel.runSession()` runs on Main (the player is bound to it) and ticks every
@@ -77,7 +77,9 @@ capabilities = ["detached-audio"]
   that session (`SessionSounds.endLeftover()`): nothing on screen could control it, and its player
   would block the next one, as the SDK allows one detached player at a time.
 - **Vibration:** bells play an `Alarm`-usage waveform, one 250ms pulse per strike, started
-  90ms after `play()` to line up with the audible strike (measured on the emulator).
+  90ms after `play()` to line up with the audible strike (measured on the emulator). On an LP3 the buzz and the
+  audio track start within about 40ms of each other. **Over Bluetooth the buzz comes first**, as
+  earbuds add a few hundred ms and the SDK doesn't tell a tool where sound goes.
 - Sounds are edited from three CC0 recordings (sources in `README.md`, Sounds), trimmed and stored as
   16-bit mono WAV (48 kHz; the silence is 8 kHz). Light's build server only accepts `.wav` and
   `.mp3` (D7), and refuses any file over 5 MB.
@@ -90,5 +92,5 @@ losing the settings just restores the defaults.
 ## Risks (settle early)
 1. **Long sessions on battery.** Bells with the screen off are proven on an LP3 for 3 minutes on
    USB power. Still to do: 30-60 minutes, unplugged and lying still.
-2. **Vibration lag on the LP3's slow motor.** The 90ms offset was measured on the emulator.
-   Check that the buzz still lines up with the strike on the phone.
+2. **Vibration lag on the LP3's slow motor.** The log looks right on the phone (see Sound). Still
+   to do: feel it with the bells on the phone's own speaker.

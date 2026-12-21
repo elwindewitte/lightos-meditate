@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.thelightphone.meditate.BreathPhase
-import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToSp
@@ -54,7 +53,7 @@ fun BreathingRing(
     phase: BreathPhase,
     phaseLeftMs: Long,
     paused: Boolean,
-    timeText: String,
+    remainingSeconds: Int,
 ) {
     val density = LocalDensity.current
     val minDiameterPx = with(density) { MIN_DIAMETER_UNITS.gridUnitsAsDp().toPx() }
@@ -103,9 +102,9 @@ fun BreathingRing(
                 ),
                 maxLines = 1,
             )
-            LightText(
-                text = timeText,
-                variant = LightTextVariant.Heading,
+            TimeLeft(
+                remainingSeconds,
+                LightTextVariant.Heading,
                 modifier = Modifier.padding(top = 0.5f.gridUnitsAsDp()),
             )
         }

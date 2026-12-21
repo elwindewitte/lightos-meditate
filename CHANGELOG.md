@@ -35,6 +35,8 @@ Milestone 3: ready for the Light Tool Library.
 - **The session shows its mode.** The top bar during a session reads "Focus" or "Breathe".
 - **Breath words fit the ring.** "In", "Hold" and "Out" are a bit smaller, so they no longer
   crowd the ring when it's at its smallest.
+- **A steady countdown.** The digits are all equally wide now, so the time no longer shifts from
+  side to side every second.
 - **A new tool id**, `io.github.elwindewitte.meditate`, ready for the Tool Library. An older
   test install shows up as a separate tool; remove it by hand.
 
