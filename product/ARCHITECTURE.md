@@ -61,7 +61,7 @@ capabilities = []
   playing, so the limit keeps Meditate from fighting that app for audio focus.
 - **Vibration:** bells play an `Alarm`-usage waveform, one 250ms pulse per strike, started
   90ms after `play()` to line up with the audible strike (measured on the emulator).
-- Sounds are recordings sourced from Pixabay and Freesound (PR #4), trimmed and stored as
+- Sounds are edited from three CC0 recordings (sources in `README.md`, Sounds), trimmed and stored as
   16-bit mono WAV (48 kHz; the silence is 8 kHz). Light's build server only accepts `.wav` and
   `.mp3` (D7), and refuses any file over 5 MB.
 

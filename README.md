@@ -37,5 +37,15 @@ To run it on the LightOS emulator, use `./scripts/install-emulator.sh` (see
 [`docs/system_app/`](docs/system_app/) for setting up the emulator). Build and SDK notes
 live in [`CLAUDE.md`](CLAUDE.md).
 
+## Sounds
+All sounds are edited from three recordings released under
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound (downloaded through
+Pixabay). CC0 asks for no credit, but thank you to their makers:
+- **Bells:** [Chime](https://freesound.org/people/ikonochris/sounds/213380/) by ikonochris.
+- **"In" cue:** [Long single breath through nose (male) 01](https://freesound.org/people/thomasXkiteXforXlife/sounds/410864/)
+  by thomasXkiteXforXlife.
+- **"Out" cue:** [Long single breath trough mouth (male) 01](https://freesound.org/people/thomasXkiteXforXlife/sounds/410865/)
+  by thomasXkiteXforXlife.
+
 ## License
 See [`LICENSE`](LICENSE).
