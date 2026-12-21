@@ -68,6 +68,14 @@ capabilities = ["detached-audio"]
 - **Headphones or Bluetooth disconnecting**, or another app starting to play, also pauses the
   session: the SDK pauses the player and doesn't say why, so it can't be told apart from the
   pause button (D8).
+- **Sound refused:** if Android denies audio focus, the player stops again within half a second
+  of starting. That isn't a pause: the session runs on without sound, still vibrating,
+  and each bell tries again. A phone call doesn't do this: Android then makes the sound wait. With the screen off LightOS can freeze the tool meanwhile, since
+  nothing is playing.
+- **A session can outlive its screen.** Android may destroy the activity while the service keeps
+  the session going, and the SDK doesn't clear the old screen away. Opening the tool afresh ends
+  that session (`SessionSounds.endLeftover()`): nothing on screen could control it, and its player
+  would block the next one, as the SDK allows one detached player at a time.
 - **Vibration:** bells play an `Alarm`-usage waveform, one 250ms pulse per strike, started
   90ms after `play()` to line up with the audible strike (measured on the emulator).
 - Sounds are edited from three CC0 recordings (sources in `README.md`, Sounds), trimmed and stored as

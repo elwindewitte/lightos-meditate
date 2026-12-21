@@ -7,6 +7,7 @@ import com.thelightphone.sdk.VibrationAmplitude
 import com.thelightphone.sdk.audio.LightAudio
 import com.thelightphone.sdk.audio.LightAudioItem
 import com.thelightphone.sdk.audio.LightAudioPlayback
+import com.thelightphone.sdk.audio.LightAudioPlayer
 import com.thelightphone.sdk.audio.LightAudioPlayerAvailability
 import com.thelightphone.sdk.audio.LightAudioSource
 import com.thelightphone.sdk.audio.LightMediaMetadata
@@ -94,7 +95,11 @@ private const val STRIKE_BUZZ_MS = 250L
  * That session also puts playback buttons on the lock screen, and the meditation follows
  * them: [onPaused], [onResumed] and [onStopped]. A pause doesn't say where it came from. The
  * SDK pauses when headphones or Bluetooth disconnect or another app starts playing, and
- * those pause the meditation too.
+ * those pause the meditation too. Being refused the sound in the first place is not a pause:
+ * the session runs on without it, still vibrating, and each bell tries again.
+ *
+ * The SDK allows one detached player at a time and doesn't clear a screen away when Android
+ * destroys its activity, so a session can outlive its screen. See [endLeftover].
  *
  * Bells also vibrate ([Sound.buzz]) as alarm vibrations, so they're felt with the
  * screen off too. Turn that off with [vibrationEnabled].
@@ -113,7 +118,8 @@ class SessionSounds(
     private val onStopped: () -> Unit,
 ) {
 
-    private val player = audio.newPlayer(LightPlayerSpec(playback = LightAudioPlayback.Detached))
+    private val player: LightAudioPlayer
+
     private var protectedUntilMs = 0L
     // What the last play() queued, to tell it apart from the sound before it.
     private var lastId: String? = null
@@ -122,11 +128,23 @@ class SessionSounds(
     // When the silent bed queued by the last play() should end, or null outside a session
     // (before the start bell, and from the end bell on).
     private var silenceUntilMs: Long? = null
+    // When the player last started, on the session's clock. The player says it's playing before
+    // the phone has agreed, so stopping again at once means the sound was refused, not paused.
+    private var askedAtMs = 0L
 
     init {
+        endLeftover()
+        player = audio.newPlayer(LightPlayerSpec(playback = LightAudioPlayback.Detached))
+        current = this
         scope.launch {
             player.playWhenReady.collect { wanted ->
-                if (silenceUntilMs != null) if (wanted) onResumed() else onPaused()
+                if (silenceUntilMs == null) return@collect
+                if (wanted) {
+                    onResumed()
+                    askedAtMs = elapsedMs()
+                } else if (elapsedMs() - askedAtMs > REFUSED_WITHIN_MS) {
+                    onPaused()
+                }
             }
         }
         scope.launch {
@@ -182,13 +200,16 @@ class SessionSounds(
     /** Pauses the session, as the lock screen's button does. Does nothing outside one. */
     fun pause() {
         if (silenceUntilMs == null) return
-        if (usable) player.pause() else onPaused()
+        // Not left to the player: if it was refused it isn't playing, and wouldn't report a pause.
+        onPaused()
+        if (usable) player.pause()
     }
 
     /** Carries on after a pause, from the point in the sound where it stopped. */
     fun resume() {
         if (silenceUntilMs == null) return
-        if (usable) player.play() else onResumed()
+        onResumed()
+        if (usable) player.play()
     }
 
     /** Enough silent items to cover [ms]. */
@@ -229,6 +250,7 @@ class SessionSounds(
         if (released) return
         stop()
         released = true
+        if (current === this) current = null
         buzzJob?.cancel()
         vibrator.cancel()
         player.release()
@@ -249,14 +271,28 @@ class SessionSounds(
         id = asset,
     )
 
-    private companion object {
-        const val SILENCE_MS = 60_000L // length of sounds/silence.wav
-        const val START_GRACE_MS = 3_000L
-        const val CONNECT_MS = 3_000L
-        const val TITLE = "Meditate"
+    companion object {
+        private var current: SessionSounds? = null
+
+        /**
+         * Ends a session whose screen is gone. Android can destroy the activity while the
+         * playback service keeps the session going; nothing on screen can control it then,
+         * and it holds the only detached player.
+         */
+        fun endLeftover() {
+            val leftover = current ?: return
+            leftover.onStopped() // pops its screen, which normally releases it
+            leftover.release()
+        }
+
+        private const val SILENCE_MS = 60_000L // length of sounds/silence.wav
+        private const val START_GRACE_MS = 3_000L
+        private const val REFUSED_WITHIN_MS = 500L
+        private const val CONNECT_MS = 3_000L
+        private const val TITLE = "Meditate"
         // Measured on the emulator: the player reports playing ~65-90 ms after play().
-        const val AUDIO_START_LAG_MS = 90L
-        val SILENCE = LightAudioItem(
+        private const val AUDIO_START_LAG_MS = 90L
+        private val SILENCE = LightAudioItem(
             source = LightAudioSource.AssetSource("sounds/silence.wav"),
             metadata = LightMediaMetadata(title = TITLE),
         )
