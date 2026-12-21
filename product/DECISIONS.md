@@ -85,7 +85,7 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
 
 ## D8 — Playback controls pause and stop the session
 - **Chosen:** the lock screen's pause, play and stop act on the whole session (2026-12-21).
-  While paused, the session screen reads "Paused" and offers RESUME.
+  The session screen has a matching PAUSE / RESUME button next to STOP.
 - **Why:** LightOS shows those buttons for any detached player (D4), so they should do what
   they say.
 - **Catch:** disconnecting headphones, or another app playing, pauses the session too, and it

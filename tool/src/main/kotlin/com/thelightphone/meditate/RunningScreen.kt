@@ -64,7 +64,12 @@ class RunningScreen(
                     .background(LightThemeTokens.colors.background)
                     .then(if (keepScreenOn && !ui.paused) Modifier.keepScreenOn() else Modifier),
             ) {
-                RunningContent(ui = ui, onResume = viewModel::resume, onStop = { goBack() })
+                RunningContent(
+                    ui = ui,
+                    onPause = viewModel::pause,
+                    onResume = viewModel::resume,
+                    onStop = { goBack() },
+                )
             }
         }
     }

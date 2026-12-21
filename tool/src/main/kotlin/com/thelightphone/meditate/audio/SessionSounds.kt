@@ -179,9 +179,16 @@ class SessionSounds(
         return true
     }
 
+    /** Pauses the session, as the lock screen's button does. Does nothing outside one. */
+    fun pause() {
+        if (silenceUntilMs == null) return
+        if (usable) player.pause() else onPaused()
+    }
+
     /** Carries on after a pause, from the point in the sound where it stopped. */
     fun resume() {
-        if (usable) player.play()
+        if (silenceUntilMs == null) return
+        if (usable) player.play() else onResumed()
     }
 
     /** Enough silent items to cover [ms]. */

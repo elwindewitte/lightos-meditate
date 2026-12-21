@@ -18,7 +18,7 @@ why, not how it is built (see `ARCHITECTURE.md`). Decisions and their reasons li
 | Element | Look | Notes |
 |---|---|---|
 | Stepper row | `‹  value  ›`, the value centred, chevrons either side | Each value names what it sets ("10 min session"), so rows need no caption. Wraps around at both ends. |
-| Bottom bar | SDK `LightBottomBar` with one text button | START on setup, STOP during a session. |
+| Bottom bar | SDK `LightBottomBar` with text buttons | START on setup; STOP and PAUSE (RESUME while paused) during a session. |
 | Top bar | SDK `LightTopBar`, centred text | Only during a session: the mode ("Focus" / "Breathe"). |
 | Focus ring | A thin full circle, 880px, that unwinds anti-clockwise from the top | Small gaps mark the start bell and each interval bell. |
 | Breathing ring | A circle easing between 600px (out) and 880px (in) | Holds stay at the size they reached. The phase word is smaller than the Focus time (80 vs 115), so it has room in the smallest ring. |
@@ -57,7 +57,7 @@ No top bar: the settings start at the top of the screen.
 - During a session LightOS shows "Meditate" with its own playback buttons on the lock screen.
   They act on the session: pause, play, and stop (shown while paused).
 - **Paused:** the top bar reads "Paused", the ring and time stand still, the screen may sleep,
-  and the bottom bar has STOP and RESUME. Disconnecting headphones also pauses.
+  and PAUSE in the bottom bar becomes RESUME. Disconnecting headphones also pauses.
 - STOP or the back button ends the session at once and returns to Setup. Leaving the tool
   mid-session keeps it running.
 

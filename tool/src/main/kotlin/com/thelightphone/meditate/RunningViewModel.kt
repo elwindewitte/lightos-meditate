@@ -87,6 +87,8 @@ class RunningViewModel(
         }
     }
 
+    fun pause() = sounds.pause()
+
     /** Carries on with a paused session. */
     fun resume() = sounds.resume()
 

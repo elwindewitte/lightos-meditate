@@ -20,6 +20,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 @Composable
 fun RunningContent(
     ui: RunningUi,
+    onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -57,9 +58,13 @@ fun RunningContent(
         }
 
         LightBottomBar(
-            items = listOfNotNull(
+            items = listOf(
                 LightBarButton.Text(text = "STOP", onClick = onStop),
-                if (ui.paused) LightBarButton.Text(text = "RESUME", onClick = onResume) else null,
+                if (ui.paused) {
+                    LightBarButton.Text(text = "RESUME", onClick = onResume)
+                } else {
+                    LightBarButton.Text(text = "PAUSE", onClick = onPause)
+                },
             ),
         )
     }
