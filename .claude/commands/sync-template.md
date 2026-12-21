@@ -174,12 +174,11 @@ Follow these steps in order and do not skip the safety checks.
      `gh api repos/<me>/<my-repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`;
      if squash or rebase is still allowed, offer the command that turns them off (see "Merge
      commits only" in CLAUDE.md), and don't run it without my yes.
-   - Heads-up on CI: a sync moves *code*, never GitHub Actions secrets. If the PR's
-     "Gradle check" fails with a **401 Unauthorized** fetching a
-     `com.thelightphone…` package, that is NOT a code problem — this repo is just
-     missing its `GH_CI_USER` / `GH_CI_TOKEN` secrets. See the "CI / GitHub Actions
-     secrets" note in CLAUDE.md for the one-time fix. Do not treat a 401 as a broken
-     sync.
+   - Heads-up on CI: a sync moves *code*, never GitHub settings. If `tool-check.yml` is in the
+     repo, check that Light's own workflows are off: `gh workflow list --all --repo <me>/<my-repo>`.
+     If "PR Check", "Release" or "Release Preview" is still `active`, say so in one line and
+     offer the command that switches them off (see "Our GitHub workflows" in CLAUDE.md). It
+     changes a GitHub setting, so don't run it without my yes. No CI secrets are needed.
 
 9. **Write down what the sync taught you.** CLAUDE.md is the durable record of "what
    the SDK can do" and "how this repo builds" — a sync is the moment it goes stale.
