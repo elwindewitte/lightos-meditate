@@ -55,7 +55,8 @@ Follow these steps in order and do not skip the safety checks.
    build files (build.gradle, build.gradle.kts, libs.versions.toml,
    consumer-rules.pro), the build guardrail plugin under `plugin/`, the SDK's
    public API or UI components under `sdk/`, the `.claude/commands` skills (these
-   sync commands may update themselves), and setup/docs. Also note whether any file
+   sync commands may update themselves), the emulator queue (`.claude/scripts/`,
+   `.claude/settings.json` hooks), and setup/docs. Also note whether any file
    I've changed overlaps with the template's changes — that's what predicts a
    conflict.
 
@@ -118,8 +119,9 @@ Follow these steps in order and do not skip the safety checks.
     but still show me the template's change first so I can copy over by hand
     anything real I'd want (e.g. an updated "from SDK source" fact in CLAUDE.md).
     Conversely, for shared scaffolding I have *not* customized (the guardrail
-    `plugin/`, `sdk/`, the `.claude/commands` skills), the template's version is
+    `plugin/`, `sdk/`, the `.claude/commands` skills, `.claude/scripts/`), the template's version is
     usually the one to take — but confirm with me, don't assume.
+    If my repo has its own `.claude/settings.json`, keep both sides' hooks and settings.
 
 7. **Verify before trusting it.** Once the merge is committed (clean or resolved),
    rebuild and run the guardrail checks: `./gradlew :tool:check`. If it fails —
