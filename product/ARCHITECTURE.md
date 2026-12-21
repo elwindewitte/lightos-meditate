@@ -37,9 +37,10 @@ capabilities = ["detached-audio"]
 
 ## Session clock
 - `RunningViewModel.runSession()` runs on Main (the player is bound to it) and ticks every
-  100ms. Everything is computed from the time since boot (`SystemClock.elapsedRealtime()`)
-  since the start, so a late tick never makes the session drift, and changing the phone's
-  clock can't move it. Bell protection uses the same clock.
+  100ms. Everything is computed from `SessionClock`: time since boot
+  (`SystemClock.elapsedRealtime()`) since the start, minus pauses. So a late tick never makes the
+  session drift, and changing the phone's clock can't move it. Bell protection uses the same
+  clock.
 - Interval bells fire when `elapsed / interval` moves on. Breath phase is
   `(elapsed % 4·pace) / pace`. Interval bells are ignored in Breathe mode even if one is saved.
 - Before the start bell it waits up to 500ms for the LightOS haptics setting
@@ -60,14 +61,13 @@ capabilities = ["detached-audio"]
   2026-12-21): a 3 min session with the screen off from the start rang every bell on time.
 - **The service outlives the tool's handle**, so `SessionSounds` stops it and empties the queue
   after the end bell and on release. The session clock waits (up to 3s) for it to connect.
-- **Lock screen:** LightOS shows the session as playing "Meditate". Pause can't be told apart
-  from a headphone disconnect, so the first pause only cuts the sound short and the silence
-  restarts; a second one before the next sound holds until that sound. Stop (shown while
-  paused) ends the session. Previous can ring the last bell again.
-- **Headphones or Bluetooth disconnecting** makes the SDK pause a `Music` player, silent bed
-  included. `SessionSounds` sees `playWhenReady` turn off and starts the bed again, at most once
-  per sound. The SDK doesn't say *why* it paused, and it does the same when another app starts
-  playing, so the limit keeps Meditate from fighting that app for audio focus.
+- **Lock screen controls:** LightOS shows the session as playing "Meditate", and the session
+  follows its buttons. Pause stops the clock, ring and sound together, play carries on from the
+  same point, stop (shown while paused) ends the session. Skipping ahead only shortens the
+  silence, which is laid again when it runs out; previous can ring the last bell again.
+- **Headphones or Bluetooth disconnecting**, or another app starting to play, also pauses the
+  session: the SDK pauses the player and doesn't say why, so it can't be told apart from the
+  pause button (D8).
 - **Vibration:** bells play an `Alarm`-usage waveform, one 250ms pulse per strike, started
   90ms after `play()` to line up with the audible strike (measured on the emulator).
 - Sounds are edited from three CC0 recordings (sources in `README.md`, Sounds), trimmed and stored as

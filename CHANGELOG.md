@@ -23,6 +23,11 @@ when its PR is merged. Write for the user: what they'll notice, not which file c
 
 Milestone 3: ready for the Light Tool Library.
 
+### New
+- **Pause a session.** During a session the lock screen shows Meditate with playback buttons:
+  pause and carry on later, or pause and then stop to end it. A paused session also has a
+  RESUME button. Disconnecting headphones pauses it too.
+
 ### Improved
 - **A simpler setup screen.** The title bar is gone, so the settings sit higher, and each
   value says what it sets ("10 min session", "5 min chimes", "4 sec breaths") instead of
@@ -48,10 +53,6 @@ Milestone 3: ready for the Light Tool Library.
   changes could be saved out of order. Now what you see is what's saved.
 - **Bells really ring with the screen off.** On a Light Phone, Meditate was paused about ten
   seconds after the screen went off, so bells rang late or not at all. Now they ring on time.
-  During a session the lock screen shows Meditate with playback buttons; pause, then stop,
-  ends the session.
-- **Bells stay on time after headphones disconnect.** Unplugging headphones or losing
-  Bluetooth no longer interrupts the session.
 
 ## 0.2.0 — 2026-10-20
 

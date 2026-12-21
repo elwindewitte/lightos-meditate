@@ -632,8 +632,7 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
     hides previous/next from external controllers. This is a silent behavior change too.
   - **Bells and headphones** (SDK 0.2.14, Meditate): the session player uses `Music`, so
-    disconnecting headphones or Bluetooth mid-session pauses it, silent bed included.
-    `SessionSounds.resumeSilence()` starts the bed again, once per sound (ARCHITECTURE, Sound).
+    disconnecting headphones or Bluetooth pauses it, and the session pauses with it (DECISIONS D8).
   - **The activity survives configuration changes** (SDK 0.4.6): the generated manifest sets
     `configChanges`, so a change in font size, density, theme or locale recomposes instead of
     restarting the tool. Don't cache sizes in `remember { }` without the size as a key.

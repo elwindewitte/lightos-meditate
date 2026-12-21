@@ -20,6 +20,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 @Composable
 fun RunningContent(
     ui: RunningUi,
+    onResume: () -> Unit,
     onStop: () -> Unit,
 ) {
     if (ui.finished) {
@@ -29,7 +30,7 @@ fun RunningContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         LightTopBar(
-            center = LightTopBarCenter.Text(ui.settings.mode.label),
+            center = LightTopBarCenter.Text(if (ui.paused) "Paused" else ui.settings.mode.label),
             modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
         )
 
@@ -42,7 +43,8 @@ fun RunningContent(
             if (ui.settings.mode == MeditationMode.BREATHE && ui.breathPhase != null) {
                 BreathingRing(
                     phase = ui.breathPhase,
-                    breathSeconds = ui.settings.breathSeconds,
+                    phaseLeftMs = ui.phaseLeftMs,
+                    paused = ui.paused,
                     timeText = formatTime(ui.remainingSeconds),
                 )
             } else {
@@ -55,8 +57,9 @@ fun RunningContent(
         }
 
         LightBottomBar(
-            items = listOf(
+            items = listOfNotNull(
                 LightBarButton.Text(text = "STOP", onClick = onStop),
+                if (ui.paused) LightBarButton.Text(text = "RESUME", onClick = onResume) else null,
             ),
         )
     }

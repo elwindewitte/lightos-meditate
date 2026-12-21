@@ -62,9 +62,9 @@ class RunningScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background)
-                    .then(if (keepScreenOn) Modifier.keepScreenOn() else Modifier),
+                    .then(if (keepScreenOn && !ui.paused) Modifier.keepScreenOn() else Modifier),
             ) {
-                RunningContent(ui = ui, onStop = { goBack() })
+                RunningContent(ui = ui, onResume = viewModel::resume, onStop = { goBack() })
             }
         }
     }

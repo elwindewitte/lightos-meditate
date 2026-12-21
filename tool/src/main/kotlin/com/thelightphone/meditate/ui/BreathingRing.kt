@@ -52,7 +52,8 @@ private val FullDurationScale = object : MotionDurationScale {
 @Composable
 fun BreathingRing(
     phase: BreathPhase,
-    breathSeconds: Int,
+    phaseLeftMs: Long,
+    paused: Boolean,
     timeText: String,
 ) {
     val density = LocalDensity.current
@@ -61,11 +62,13 @@ fun BreathingRing(
 
     val diameter = remember { Animatable(minDiameterPx) }
 
-    // Re-run whenever the phase (or cadence) changes: ease the ring toward the phase's
-    // target diameter over exactly one phase's duration. Holds snap to their endpoint.
-    LaunchedEffect(phase, breathSeconds) {
+    // Re-run whenever the phase changes: ease the ring toward the phase's target diameter
+    // over the time left in it. Holds snap to their endpoint. Pausing cancels the
+    // animation, which leaves the ring where it is.
+    LaunchedEffect(phase, paused) {
+        if (paused) return@LaunchedEffect
         withContext(FullDurationScale) {
-            val durationMs = breathSeconds * 1000
+            val durationMs = phaseLeftMs.toInt()
             when (phase) {
                 BreathPhase.INHALE -> diameter.animateTo(maxDiameterPx, tween(durationMs, easing = EaseInOut))
                 BreathPhase.EXHALE -> diameter.animateTo(minDiameterPx, tween(durationMs, easing = EaseInOut))

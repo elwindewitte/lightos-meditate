@@ -82,3 +82,14 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
 - **Catch:** the sounds take about 9.5 MB instead of 1.3 MB.
 - **Rejected:**
   - **MP3:** smaller, but adds a little silence at the start and a second lossy step.
+
+## D8 — Playback controls pause and stop the session
+- **Chosen:** the lock screen's pause, play and stop act on the whole session (2026-12-21).
+  While paused, the session screen reads "Paused" and offers RESUME.
+- **Why:** LightOS shows those buttons for any detached player (D4), so they should do what
+  they say.
+- **Catch:** disconnecting headphones, or another app playing, pauses the session too, and it
+  waits until it's resumed. That's how other audio behaves, and it keeps bells from suddenly
+  ringing through the speaker.
+- **Rejected:**
+  - **Carrying on through a pause:** the pause button then seems broken.

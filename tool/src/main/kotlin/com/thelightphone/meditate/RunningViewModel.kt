@@ -26,11 +26,14 @@ data class RunningUi(
     val remainingSeconds: Int,
     val breathPhase: BreathPhase?, // null in Focus mode
     val finished: Boolean = false,
+    val paused: Boolean = false,
+    /** How long the breathing ring has to finish this phase: all of it, or what was left at a pause. */
+    val phaseLeftMs: Long = 0L,
 )
 
 /**
  * Runs a single session: the master clock, bells, box-breathing phases and breath
- * cues, all driven off elapsed time since boot. Owns the [SessionSounds] and releases it in
+ * cues, all driven off a [SessionClock]. Owns the [SessionSounds] and releases it in
  * [onCleared] (which the SDK calls when this screen is popped).
  *
  * The session runs on the main thread because the audio player is bound to it; the
@@ -44,7 +47,23 @@ class RunningViewModel(
     onStopped: () -> Unit,
 ) : LightViewModel<Unit>() {
 
-    private val sounds = SessionSounds(audio, vibrator, viewModelScope, onStopped)
+    private val clock = SessionClock(SystemClock::elapsedRealtime)
+    private val paused = MutableStateFlow(false)
+    private val sounds = SessionSounds(
+        audio = audio,
+        vibrator = vibrator,
+        scope = viewModelScope,
+        elapsedMs = clock::elapsedMs,
+        onPaused = {
+            clock.pause()
+            paused.value = true
+        },
+        onResumed = {
+            clock.resume()
+            paused.value = false
+        },
+        onStopped = onStopped,
+    )
     private var sessionJob: Job? = null
 
     private val _ui = MutableStateFlow(
@@ -52,6 +71,7 @@ class RunningViewModel(
             settings = settings,
             remainingSeconds = settings.durationMinutes * 60,
             breathPhase = if (settings.mode == MeditationMode.BREATHE) BreathPhase.INHALE else null,
+            phaseLeftMs = settings.breathSeconds * 1000L,
         ),
     )
     val ui: StateFlow<RunningUi> = _ui.asStateFlow()
@@ -66,6 +86,9 @@ class RunningViewModel(
             sessionJob = viewModelScope.launch { runSession() }
         }
     }
+
+    /** Carries on with a paused session. */
+    fun resume() = sounds.resume()
 
     // No onAppPause override: when the screen sleeps the session keeps running, and
     // the playback service behind SessionSounds keeps the tool from being frozen.
@@ -110,20 +133,26 @@ class RunningViewModel(
         // it before the start bell; if LightOS doesn't answer in time, vibrate.
         sounds.vibrationEnabled = withTimeoutOrNull(HAPTICS_LOOKUP_MS) { refreshHapticsEnabled() } ?: true
         sounds.awaitReady()
-        // Elapsed time since boot: it only moves forward, and keeps counting in deep
-        // sleep, so changing the phone's clock can't move the session.
-        val startAt = SystemClock.elapsedRealtime()
+        clock.resume()
 
         var lastIntervalIndex = 0L
         // Seed to INHALE: the first inhale's cue is part of the start bell.
         var lastPhase: BreathPhase? = if (breathe) BreathPhase.INHALE else null
+        var phaseLeftMs = phaseMs
 
         val cues = breathe && settings.breathCues
         sounds.play(Sound.startBell(if (cues) settings.breathSeconds else null), silenceAfterMs = totalMs)
 
         while (coroutineContext.isActive) {
-            val elapsed = SystemClock.elapsedRealtime() - startAt
+            val elapsed = clock.elapsedMs()
             if (elapsed >= totalMs) break
+
+            if (paused.value) {
+                if (breathe) phaseLeftMs = phaseMs - elapsed % phaseMs
+                _ui.value = _ui.value.copy(paused = true, phaseLeftMs = phaseLeftMs)
+                paused.first { !it }
+                continue
+            }
 
             val remainingMs = totalMs - elapsed
             val remaining = ((remainingMs + 999L) / 1000L).toInt() // ceil to whole seconds
@@ -148,10 +177,11 @@ class RunningViewModel(
                         }
                     }
                     lastPhase = phase
+                    phaseLeftMs = phaseMs
                 }
             }
 
-            _ui.value = RunningUi(settings, remaining, phase)
+            _ui.value = RunningUi(settings, remaining, phase, phaseLeftMs = phaseLeftMs)
             delay(TICK_MS)
         }
 

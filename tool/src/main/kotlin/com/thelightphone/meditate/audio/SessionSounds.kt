@@ -1,6 +1,5 @@
 package com.thelightphone.meditate.audio
 
-import android.os.SystemClock
 import com.thelightphone.sdk.LightVibrationUsage
 import com.thelightphone.sdk.LightVibrationWaveform
 import com.thelightphone.sdk.LightVibrator
@@ -92,9 +91,10 @@ private const val STRIKE_BUZZ_MS = 250L
  * The service outlives this object unless told to stop, hence [stop] in [release]. It also
  * publishes a media session, so LightOS may show [TITLE] as now playing.
  *
- * The SDK pauses the player when headphones or Bluetooth disconnect, and LightOS can pause
- * it too. That would stop the silence, so it is started again ([resumeSilence]); the sound
- * that was playing stays cut off rather than carrying on through the speaker.
+ * That session also puts playback buttons on the lock screen, and the meditation follows
+ * them: [onPaused], [onResumed] and [onStopped]. A pause doesn't say where it came from. The
+ * SDK pauses when headphones or Bluetooth disconnect or another app starts playing, and
+ * those pause the meditation too.
  *
  * Bells also vibrate ([Sound.buzz]) as alarm vibrations, so they're felt with the
  * screen off too. Turn that off with [vibrationEnabled].
@@ -105,7 +105,11 @@ class SessionSounds(
     audio: LightAudio,
     private val vibrator: LightVibrator,
     private val scope: CoroutineScope,
-    /** Playback was stopped from outside, i.e. with the stop button on the lock screen. */
+    /** Time into the session, standing still while it's paused. */
+    private val elapsedMs: () -> Long,
+    private val onPaused: () -> Unit,
+    private val onResumed: () -> Unit,
+    /** The stop button on the lock screen was pressed. */
     private val onStopped: () -> Unit,
 ) {
 
@@ -115,21 +119,26 @@ class SessionSounds(
     private var lastId: String? = null
     private var buzzJob: Job? = null
     private var released = false
-    // When the silent bed queued by the last play() should end.
-    private var silenceUntilMs = 0L
-    private var silenceResumed = false
+    // When the silent bed queued by the last play() should end, or null outside a session
+    // (before the start bell, and from the end bell on).
+    private var silenceUntilMs: Long? = null
 
     init {
-        // Only LightOS, the SDK or another app turns this off mid-session; we never pause.
         scope.launch {
-            player.playWhenReady.collect { wanted -> if (!wanted) resumeSilence() }
+            player.playWhenReady.collect { wanted ->
+                if (silenceUntilMs != null) if (wanted) onResumed() else onPaused()
+            }
         }
-        // Idle mid-session without an error is someone pressing stop; our own stop() clears
-        // silenceUntilMs first.
         scope.launch {
             player.playbackState.collect { state ->
-                val midSession = silenceUntilMs > SystemClock.elapsedRealtime()
-                if (state == LightPlaybackState.Idle && midSession && player.error.value == null) onStopped()
+                val until = silenceUntilMs ?: return@collect
+                when (state) {
+                    // Without an error, this is someone pressing stop.
+                    LightPlaybackState.Idle -> if (player.error.value == null) onStopped()
+                    // The bed ran out early: someone skipped ahead. Lay it again.
+                    LightPlaybackState.Ended -> player.setMediaQueue(silence(until - elapsedMs()))
+                    else -> Unit
+                }
             }
         }
     }
@@ -151,17 +160,16 @@ class SessionSounds(
         get() = !released && player.availability.value != LightAudioPlayerAvailability.Refused
 
     /**
-     * Plays [sound], followed by silence covering [silenceAfterMs]. Returns false if
+     * Plays [sound], followed by silence covering [silenceAfterMs], the rest of the session. Returns false if
      * it was skipped to protect a ringing bell.
      */
     fun play(sound: Sound, silenceAfterMs: Long = 0L): Boolean {
         if (released) return false
-        val now = SystemClock.elapsedRealtime()
+        val now = elapsedMs()
         if (sound.isCue && now < protectedUntilMs) return false
         protectedUntilMs = if (sound.protectMs == Long.MAX_VALUE) Long.MAX_VALUE else now + sound.protectMs
 
-        silenceUntilMs = now + silenceAfterMs
-        silenceResumed = false
+        silenceUntilMs = if (silenceAfterMs > 0L) now + silenceAfterMs else null
         lastId = sound.asset
         if (usable) {
             player.setMediaQueue(listOf(sound.item()) + silence(silenceAfterMs))
@@ -171,19 +179,9 @@ class SessionSounds(
         return true
     }
 
-    /**
-     * Restarts the silent bed after something paused the player, so the next bell is
-     * still on time with the screen off. At most once per sound: the pause may also mean
-     * another app started playing, and taking audio focus back from it every time would
-     * make that app unusable until the session ends.
-     */
-    private fun resumeSilence() {
-        val leftMs = silenceUntilMs - SystemClock.elapsedRealtime()
-        if (!usable || silenceResumed || leftMs <= 0L) return
-        silenceResumed = true
-        protectedUntilMs = 0L // no bell is ringing any more
-        player.setMediaQueue(silence(leftMs))
-        player.play()
+    /** Carries on after a pause, from the point in the sound where it stopped. */
+    fun resume() {
+        if (usable) player.play()
     }
 
     /** Enough silent items to cover [ms]. */
@@ -206,14 +204,14 @@ class SessionSounds(
                 }.first { it }
             }
             if (started != null) {
-                player.playbackState.first { it == LightPlaybackState.Ended }
+                player.playbackState.first { it == LightPlaybackState.Ended || it == LightPlaybackState.Idle }
             }
         }
     }
 
     /** Ends playback and empties the queue, so LightOS stops showing it as now playing. */
     fun stop() {
-        silenceUntilMs = 0L
+        silenceUntilMs = null
         if (!usable) return
         player.stop()
         player.setMediaQueue(emptyList())
