@@ -19,9 +19,14 @@ and keep it short. Follow these steps in order.
        `local.properties`, logs, scratch files). Mention that you left those out.
    - Run `git fetch origin` and `git diff --stat origin/main...HEAD`. If there's no
      difference, tell me there's nothing to open a PR for and stop.
-   - **Check the version.** Nothing runs when a PR is merged, so a shipped version can stay
-     marked "unreleased", and the next change then lands in a version that already shipped.
-     Catch that here, before the review, so the review sees the fix. Skip this check if
+   - **Merge `main` first if the branch is behind it** (`git log --oneline HEAD..origin/main`), so the
+     checks below see the versions already taken. If it conflicts in a way that isn't obvious,
+     stop and tell me.
+   - **Check the version.** Merging a PR titled `X.Y.Z: …` releases it:
+     `.github/workflows/tool-release.yml` tags the merge commit and dates the changelog on
+     `main`. If that run was missed or failed, the version stays marked "unreleased" and the
+     next change lands in a version that already shipped. Catch that here, before the review,
+     so the review sees the fix. Skip this check if
      there's no `CHANGELOG.md`, or if it still has the template's `<Tool name>` placeholder.
      - **How a version is marked shipped.** The PR that ships a version starts its title with
        it: `0.2.0: Departure board` (step 6). A milestone can take several PRs, so only the PR
@@ -30,6 +35,14 @@ and keep it short. Follow these steps in order.
        (`io.github.elwindewitte.driving` → `driving-v0.2.0`); the prefix keeps it apart from
        the SDK's release tags (`v0.2.0` …), which a tool repo also carries from `upstream`.
        Never go by a bare `vX.Y.Z` tag.
+     - **Let the release workflow do it first.** If a Tool Release run is still going
+       (`gh run list --repo <owner>/<repo> --workflow tool-release.yml --limit 5`), wait for it
+       (`gh run watch <id> --repo <owner>/<repo>`), then fetch and merge `main` again. If a
+       shipped version is still undated or untagged, say so and offer, in step 4,
+       `gh workflow run tool-release.yml --repo <owner>/<repo> -f pr=<number>`. It pushes to
+       `main`, so only run it on my yes, before step 5's check; then fetch and merge `main` and
+       check the branch's version again. Dating and tagging by hand (the next three bullets) is
+       the fallback for when that workflow can't do it, e.g. it isn't in this repo.
      - **Clear leftovers first.** Delete any local `<tool>-v*` tag that isn't on origin
        (compare `git tag --list '<tool>-v*'` with `git ls-remote --tags origin`). Those are
        from an earlier run that stopped before step 5; this run makes them again if they're
@@ -126,8 +139,8 @@ and keep it short. Follow these steps in order.
    `lightphone/light-sdk`. Then run
    `gh pr create --repo <owner>/<repo> --base main --head <branch>`.
    - Title: short, what the change does. If this PR ships its version (step 1), start the
-     title with it: `0.2.0: Departure board`. That prefix is how the next run knows the
-     version shipped, so leave it off a PR that doesn't finish the version.
+     title with it: `0.2.0: Departure board`. That prefix makes merging it the release
+     (tag and date, no further question), so leave it off a PR that doesn't finish the version.
    - Body: a few bullets on what changed, then "Review": which findings were fixed and
      which were left, each with a one-line reason.
    - If a PR for this branch already exists, push and tell me its URL instead.
