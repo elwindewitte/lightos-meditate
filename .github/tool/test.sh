@@ -29,6 +29,11 @@ tag_at() { [[ "$(git --git-dir="$tmp/o" rev-parse "demo-v0.1.1^{commit}")" == "$
 
 fresh
 label="no version in title does nothing"; ok release "Fix 0.1.1: thing"; no main_has "0.1.1 — 2026"
+for t in "v0.1.1: Thing" "0.1.1 - Thing" "0.1.1"; do label="near miss '$t' fails"; no release "$t"; done
+label="and says why"; ok grep -q "starts with a version" "$tmp/out"; no tag_at 2> /dev/null
+label="releases without a space after the colon"; ok release "0.1.1:Thing"; ok tag_at
+
+fresh
 label="releases"; ok release '0.1.1: Thing $(touch pwned) `x`'
 label="dates main"; ok main_has "## 0.1.1 — 2026-01-02"
 label="leaves the example alone"; ok main_has "0.1.1 — unreleased"
@@ -76,6 +81,8 @@ label="without retrying"; no grep -q "lost a race" "$tmp/out"
 fresh
 label="version fits"; ok check "0.1.1: Thing" HEAD~1
 label="unprefixed bump is fine"; ok check "Thing" HEAD~1
+label="near miss title fails"; no check "v0.1.1: Thing" HEAD~1
+label="no space after the colon still counts"; no check "0.1.2:Thing" HEAD~1
 label="no bump, no prefix is fine"; ok check "Docs" HEAD
 label="prefix without a bump fails"; no check "0.1.1: Thing" HEAD
 label="prefix differs from versionName"; no check "0.1.2: Thing" HEAD~1
@@ -86,7 +93,7 @@ mkdir -p tool/src/main; echo x > tool/src/main/a.kt; commit app
 label="app change joins main's unshipped version"; ok check "Fix" main
 git tag demo-v0.1.2 main; git push -q origin demo-v0.1.2
 label="app change in a shipped version fails"; no check "Fix" main
-label="lower version fails"; write 0.1.0 9; commit low; git push -q origin :demo-v0.1.0 2> /dev/null || true; no check "Fix" main
+label="lower version fails"; write 0.0.9 9; commit low; git push -q origin :demo-v0.1.0 2> /dev/null || true; no check "Fix" main
 label="for being lower"; ok grep -q "is lower than" "$tmp/out"
 write 0.1.3 9; echo 'serverPackage = "com.thelightphone.sdk.emulator"' >> tool/lighttool.toml; commit emu
 label="emulator serverPackage fails"; no check "Fix" main; ok grep -q serverPackage "$tmp/out"
@@ -94,6 +101,24 @@ label="emulator serverPackage fails"; no check "Fix" main; ok grep -q serverPack
 fresh
 git tag demo-v0.1.1; git push -q origin demo-v0.1.1
 label="version already shipped"; no check "0.1.1: Thing" HEAD~1
+
+fresh # dated on main, never tagged
+sed '3s/unreleased/2026-01-02/' CHANGELOG.md > c; mv c CHANGELOG.md; commit dated; git push -q origin main
+git checkout -q -b more; mkdir -p tool/src/main; echo x > tool/src/main/a.kt; commit app
+label="app change in a dated, untagged version fails"; no check "Fix" main; ok grep -q "dated in" "$tmp/out"
+write 0.1.1 3; commit code
+label="taking a dated, untagged version fails"; no check "0.1.1: Thing" main; ok grep -q "dated in" "$tmp/out"
+write 0.1.2 3; commit next
+label="the next version is fine"; ok check "Fix" main
+
+fresh # a new tool: main still has the template's id and 1.0.0
+sed 's/io.github.me.demo/com.example.mytool/; s/0.1.1/1.0.0/; s/= 2/= 1/' tool/lighttool.toml > c; mv c tool/lighttool.toml
+commit template; git push -q origin main; git checkout -q -b plan; write 0.0.1 1; commit plan
+label="a new tool may start below the template's version"; ok check "Milestone 0: plan" main
+git checkout -q main; git merge -q plan; git push -q origin main; git checkout -q -b low; write 0.0.0 2; commit low
+label="but not below its own"; no check "Fix" main; ok grep -q "is lower than" "$tmp/out"
+
+fresh
 git remote set-url origin "$tmp/gone"
 label="unreadable origin isn't 'no tag'"; no check "0.1.1: Thing" HEAD~1
 echo "All passed."

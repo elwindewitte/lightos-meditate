@@ -133,6 +133,8 @@ and keep it short. Follow these steps in order.
    - **If check fails:** tell me plainly what broke. Then `git revert --no-edit` your fix
      commits (earlier commits stay), so a broken half-fix is never left lying around. Delete the local tags from step 1
      (`git tag -d`), and stop.
+   - If this branch already has an open PR, fix its title now, before pushing (step 6, "already
+     exists"), so the version check that the push starts reads the right one.
    - `git push -u origin HEAD`.
    - If I chose to push the tags, push each by name (`git push origin <tool>-vX.Y.Z`), never
      `--tags`, which would also push the SDK's tags. If I didn't, delete them locally
@@ -149,8 +151,13 @@ and keep it short. Follow these steps in order.
    - Body: a few bullets on what changed, then "Review": which findings were fixed and
      which were left, each with a one-line reason. Then "Check": `:tool:check` passed on
      `<short commit>`, or skipped because the PR is docs-only.
-   - If a PR for this branch already exists, push (step 5's check included), update the
-     "Check" line in its body, and tell me its URL instead. Commits pushed later in the session
+   - If a PR for this branch already exists, don't open another. Its title decides whether merging
+     releases, so make it match step 1, keeping the rest: add `X.Y.Z: ` if this PR now ships its
+     version, correct a prefix with another version, or remove it if it doesn't ship
+     (`gh pr edit <number> --repo <owner>/<repo> --title "…"`). Then push (step 5's check
+     included), update the "Check" line in its body, and tell me its URL. If you changed the title
+     but had nothing to push, re-run the check: `gh run list --repo <owner>/<repo> --workflow
+     tool-version.yml --branch <branch> --limit 1`, then `gh run rerun <id> --repo <owner>/<repo>`. Commits pushed later in the session
      without this command need the same: run the check first, then update that line.
    - **Say how to merge it: always "Create a merge commit"**, never "Squash and merge".
      Squashing throws away the SDK/template history that `/sync-sdk` and `/sync-template` rely

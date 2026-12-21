@@ -678,12 +678,15 @@ release or APK, and submits nothing to Light. Ours are the `tool-*.yml` files in
   `driving-v0.2.0`; the prefix keeps it apart from the SDK's `vX.Y.Z` tags) and commits the date in
   `CHANGELOG.md` to `main`, in one push. If the title, `versionName` and top changelog heading
   disagree, it fails and changes nothing. Missed one:
-  `gh workflow run tool-release.yml --repo <owner>/<repo> -f pr=<number>`; running it twice is harmless.
+  `gh workflow run tool-release.yml --repo <owner>/<repo> -f pr=<number>`; running it twice is harmless,
+  and it works even if workflow files on `main` have changed since that merge (tested 2026-12-21).
 - **`tool-version.yml`** fails a PR that changes the app in a version that already
-  shipped, lowers the version, doesn't raise `versionCode`, or leaves `serverPackage` on the
+  shipped (tagged, or dated in `main`'s changelog), has a title that almost starts with a version
+  (`v0.2.0: …`, `0.2.0 - …`), lowers the version, doesn't raise `versionCode`, or leaves `serverPackage` on the
   emulator's. It reads the title when it runs, so re-run it after fixing a title. Two parallel PRs
   can still claim one version, as it doesn't rerun when another PR merges; the second merge then
-  fails in `tool-release.yml`.
+  fails in `tool-release.yml`. While `main` still has the template's id (`com.example.mytool`), a new
+  tool may start below the template's 1.0.0.
 - **`tool-check.yml`** runs the full `./gradlew check`. In a **private** repo, where Actions minutes
   are limited, only on PRs that touch SDK or build files; other PRs rely on the `:tool:check` that
   `/create-pr` runs. In a **public** repo, where Actions is free, on every PR. It switches over by
