@@ -19,7 +19,7 @@ when its PR is merged. Write for the user: what they'll notice, not which file c
 - **<Summary>.** <What was wrong, and what happens now.>
 -->
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-21
 
 Milestone 3: ready for the Light Tool Library.
 
