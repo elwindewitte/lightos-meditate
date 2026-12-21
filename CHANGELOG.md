@@ -19,7 +19,7 @@ when its PR is merged. Write for the user: what they'll notice, not which file c
 - **<Summary>.** <What was wrong, and what happens now.>
 -->
 
-## 0.3.1 — unreleased
+## 0.3.1 — 2026-12-21
 
 ### Improved
 - **Tidied up inside for the Tool Library.** The code now uses the same name as the tool id.
