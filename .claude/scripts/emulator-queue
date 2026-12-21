@@ -6,7 +6,8 @@ them from tapping into each other's tests. It runs by itself through two Claude 
 in .claude/settings.json:
 
   PreToolUse  `hook-pre`   a Bash command that drives the emulator (adb, gradlew install*/
-                           uploadTool/connected*) takes the emulator if it's free, or is
+                           uploadTool/connected*, install-emulator.sh) takes the emulator
+                           if it's free, or is
                            refused with "you're #N in the queue" if another workspace has it.
                            Any other tool call by the holder keeps its turn alive.
   Stop        `hook-stop`  the workspace gives the emulator back when its turn ends, unless
@@ -66,6 +67,8 @@ READ_ONLY_ADB = {"devices", "version", "help", "start-server"}
 ADB_OPTS_WITH_ARG = {"-s", "-t", "-H", "-P", "-L"}
 PREFIX_CMDS = {"sudo", "command", "env", "exec", "nice", "nohup", "time", "xargs", "builtin"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}"}
+SHELLS = {"bash", "sh", "zsh"}
+INSTALL_SCRIPT = "install-emulator.sh"  # a tool's own script around gradlew installDebug
 GRADLE_DEVICE_TASKS = [
     "installDebug", "installRelease", "installDebugAndroidTest", "uploadTool",
     "connectedCheck", "connectedAndroidTest", "connectedDebugAndroidTest",
@@ -139,6 +142,13 @@ def _segment_drives(tokens):
     if i >= len(tokens):
         return False
     exe, args = tokens[i], tokens[i + 1:]
+    if os.path.basename(exe) in SHELLS and args:  # bash scripts/install-emulator.sh
+        while args and args[0] in ("-x", "-e", "-u", "-eu", "-ex"):
+            args = args[1:]
+        if args and os.path.basename(args[0]) == INSTALL_SCRIPT:
+            exe, args = args[0], args[1:]
+    if os.path.basename(exe) == INSTALL_SCRIPT:
+        return not serial or bool(is_emulator_serial(serial))
     if _ADB_EXE.match(exe):
         return _adb_drives(args, serial)
     if os.path.basename(exe) in ("gradlew", "gradle") or exe == "org.gradle.wrapper.GradleWrapperMain":
@@ -159,6 +169,8 @@ def drives_emulator(command):
             nested.append(inner)
         if _ADB_EXE.match(inner.strip()):  # "$ADB" or "/path/to/adb" as the executable
             return inner.strip()
+        if re.fullmatch(r"\S*/" + re.escape(INSTALL_SCRIPT), inner):  # a quoted path to it
+            return inner
         return "Q"  # any other quoted text (commit messages, PR bodies) is data
 
     flat = _QUOTED.sub(unquote, command)
