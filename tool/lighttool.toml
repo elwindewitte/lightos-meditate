@@ -1,8 +1,8 @@
 [tool]
 id = "io.github.elwindewitte.meditate"
 label = "Meditate"
-versionCode = 3
-versionName = "0.3.0"
+versionCode = 4
+versionName = "0.3.1"
 permissions = []
 # Plays bells from a foreground service. Without it LightOS freezes the tool about ten
 # seconds after the screen goes off, and bells ring late or not at all (DECISIONS D4).

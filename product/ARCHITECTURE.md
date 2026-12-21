@@ -2,7 +2,7 @@
 
 How the tool works, for whoever builds on it. Product behaviour is in `SPEC.md`; reasons
 for each choice are in `DECISIONS.md`. Everything here describes the code as of
-0.3.0; items marked **Verify** have only been tried on the emulator.
+0.3.1; items marked **Verify** have only been tried on the emulator.
 
 ## Overview
 ```
@@ -24,8 +24,7 @@ capabilities = ["detached-audio"]
 ```
 
 ## Code layout
-`tool/src/main/kotlin/com/thelightphone/meditate/` (the package name predates the
-`io.github.elwindewitte.*` id convention and is independent of it):
+`tool/src/main/kotlin/io/github/elwindewitte/meditate/` (the package matches the tool id):
 - `MeditationScreen` (`@InitialScreen`) + `ConfigViewModel` — the setup screen. Loads
   settings once when created, saves every change in order.
 - `RunningScreen` + `RunningViewModel` — one session and its completion page. Popping the

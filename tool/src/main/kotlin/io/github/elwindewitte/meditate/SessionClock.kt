@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 /**
  * How far into a session we are, not counting time spent paused. Starts out paused at 0.

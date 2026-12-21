@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import com.thelightphone.meditate.audio.SessionSounds
-import com.thelightphone.meditate.ui.ConfigContent
+import io.github.elwindewitte.meditate.audio.SessionSounds
+import io.github.elwindewitte.meditate.ui.ConfigContent
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity

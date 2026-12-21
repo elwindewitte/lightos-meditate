@@ -1,4 +1,4 @@
-package com.thelightphone.meditate.ui
+package io.github.elwindewitte.meditate.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.thelightphone.meditate.MeditationMode
-import com.thelightphone.meditate.RunningUi
+import io.github.elwindewitte.meditate.MeditationMode
+import io.github.elwindewitte.meditate.RunningUi
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.LightFullscreenModal

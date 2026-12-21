@@ -1,4 +1,4 @@
-package com.thelightphone.meditate
+package io.github.elwindewitte.meditate
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

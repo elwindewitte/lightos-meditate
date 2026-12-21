@@ -1,4 +1,4 @@
-package com.thelightphone.meditate.ui
+package io.github.elwindewitte.meditate.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,8 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.thelightphone.meditate.MeditationMode
-import com.thelightphone.meditate.MeditationSettings
+import io.github.elwindewitte.meditate.MeditationMode
+import io.github.elwindewitte.meditate.MeditationSettings
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 import com.thelightphone.sdk.ui.gridUnitsAsDp
