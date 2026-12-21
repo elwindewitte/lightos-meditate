@@ -389,7 +389,7 @@ Use the `lightContext` wrapper instead of a raw Context.
 - **The builder refuses any file type not in `builder/lightbuilder/allowlist.py`**, and local
   `check` doesn't test that; only `/review-tool` does. For audio in `assets/` and `res/` it takes
   only `.wav` and `.mp3` (added SDK 0.2.12; before that, no audio at all). **`.m4a`, `.ogg` and
-  `.flac` are rejected.** Meditate's sounds are `.m4a`, so they must be converted before submitting.
+  `.flac` are rejected.** Meditate's sounds are `.wav` for this reason (DECISIONS D7).
 
 ### Images & video (new, SDK 0.2.6)
 - `lightContext.media` → `LightMedia` (`sdk/client/.../LightMedia.kt`). Read-only access to the
@@ -629,9 +629,8 @@ Use the `lightContext` wrapper instead of a raw Context.
   - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
     hides previous/next from external controllers. This is a silent behavior change too.
   - **Bells and headphones** (SDK 0.2.14, Meditate): the session player uses `Music`, so
-    disconnecting headphones or Bluetooth mid-session now pauses it, silent bed included. The clock
-    keeps going and the next bell calls `play()` again, but with the bed stopped and the screen off
-    the phone may sleep and ring that bell late. Not handled or tested yet.
+    disconnecting headphones or Bluetooth mid-session pauses it, silent bed included.
+    `SessionSounds.resumeSilence()` starts the bed again, once per sound (ARCHITECTURE, Sound).
   - **The activity survives configuration changes** (SDK 0.4.6): the generated manifest sets
     `configChanges`, so a change in font size, density, theme or locale recomposes instead of
     restarting the tool. Don't cache sizes in `remember { }` without the size as a key.

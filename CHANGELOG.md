@@ -44,6 +44,9 @@ Milestone 3: ready for the Light Tool Library.
 - **Settings stay as you set them.** A tap made just as the setup screen opened could put
   back the defaults over your saved settings, or start a default session, and quick
   changes could be saved out of order. Now what you see is what's saved.
+- **Bells stay on time after headphones disconnect.** Unplugging headphones or losing
+  Bluetooth stopped the silent track that keeps the phone awake, so with the screen off the
+  next bell could ring late. Now the session carries on.
 
 ## 0.2.0 — 2026-10-20
 

@@ -8,7 +8,7 @@ for each choice are in `DECISIONS.md`. Everything here describes the code as of
 ```
 LP3 tool (Compose, Light SDK)
  ├─ Settings ──────► lightContext.dataStore (DataStore<Preferences>)
- ├─ Bells & cues ──► LightAudio player (one), bundled assets/sounds/*.m4a
+ ├─ Bells & cues ──► LightAudio player (one), bundled assets/sounds/*.wav
  └─ Vibration ─────► sealedActivity.vibrator, gated by the LightOS haptics setting
 ```
 No keys, accounts, servers or network use. The entry point (`MeditationEntryPoint`) has
@@ -50,15 +50,20 @@ capabilities = []
 - **Bell protection:** a breath cue arriving while a bell is still ringing (its
   `protectMs`) is skipped, so a bell is never cut off.
 - **Start bell with cues:** in Breathe with cues on, the start bell's file has the opening
-  breath cues mixed in, one file per pace (`chime_low_breathe_{2..6}s.m4a`). The live cues
+  breath cues mixed in, one file per pace (`chime_low_breathe_{2..6}s.wav`). The live cues
   they replace fall inside its `protectMs` and are skipped.
-- **Silent bed:** each sound is queued ahead of enough 60s `silence.m4a` items to cover the
+- **Silent bed:** each sound is queued ahead of enough 60s `silence.wav` items to cover the
   rest of the session. Keeping playback going keeps the process awake enough to ring the next
   bell on time with the screen off (D4). **Verify** on a real LP3: tested on the emulator only.
+- **Headphones or Bluetooth disconnecting** makes the SDK pause a `Music` player, silent bed
+  included. `SessionSounds` sees `playWhenReady` turn off and starts the bed again, at most once
+  per sound. The SDK doesn't say *why* it paused, and it does the same when another app starts
+  playing, so the limit keeps Meditate from fighting that app for audio focus.
 - **Vibration:** bells play an `Alarm`-usage waveform, one 250ms pulse per strike, started
   90ms after `play()` to line up with the audible strike (measured on the emulator).
-- Sounds are recordings sourced from Pixabay and Freesound (PR #4), trimmed and re-encoded
-  as m4a.
+- Sounds are recordings sourced from Pixabay and Freesound (PR #4), trimmed and stored as
+  16-bit mono WAV (48 kHz; the silence is 8 kHz). Light's build server only accepts `.wav` and
+  `.mp3` (D7), and refuses any file over 5 MB.
 
 ## Storage
 DataStore keys `mode`, `duration_minutes`, `interval_minutes`, `breath_seconds`,

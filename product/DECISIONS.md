@@ -63,3 +63,14 @@ on 2026-11-17 from the decisions made while building 0.1.0–0.3.0 (PRs #1–#6,
 - **Chosen:** stepper values read "10 min session", "5 min chimes", "4 sec breaths", with no
   labels and no title bar on the setup screen (PR #6).
 - **Why:** fewer words on screen; the settings sit higher and the screen reads at a glance.
+
+## D7 — Sounds are WAV files
+- **Chosen:** 16-bit mono WAV for every bundled sound (2026-12-21).
+- **Why:**
+  - Light's build server refuses `.m4a`, which the sounds used to be. It takes only `.wav` and
+    `.mp3`.
+  - WAV keeps each file's exact length and start, which bell protection and the vibration timing
+    rely on, and doesn't compress the recordings a second time.
+- **Catch:** the sounds take about 9.5 MB instead of 1.3 MB.
+- **Rejected:**
+  - **MP3:** smaller, but adds a little silence at the start and a second lossy step.

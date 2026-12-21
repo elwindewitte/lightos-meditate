@@ -168,6 +168,6 @@ class RunningViewModel(
     companion object {
         private const val TICK_MS = 100L
         private const val HAPTICS_LOOKUP_MS = 500L
-        private const val END_BELL_MAX_MS = 18_000L // chime_end.m4a is ~13.4s
+        private const val END_BELL_MAX_MS = 18_000L // chime_end.wav is ~13.4s
     }
 }

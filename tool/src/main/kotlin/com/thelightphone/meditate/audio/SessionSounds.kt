@@ -28,21 +28,21 @@ enum class Sound(
     /** Vibration felt with the sound, lined up with its strikes. Bells only. */
     val buzz: LightVibrationWaveform? = null,
 ) {
-    START_BELL("sounds/chime_low.m4a", "Start", protectMs = 6_000L, buzz = strikes(200)),
+    START_BELL("sounds/chime_low.wav", "Start", protectMs = 6_000L, buzz = strikes(200)),
     // Breathe with cues: the start bell with the opening breath cues mixed in, one file
     // per breath length, since the player can't layer a cue over the ringing bell. Each
     // holds every cue that starts while the bell rings; the live cues they stand in for
     // are skipped (protectMs = file length) and the next one follows the file.
-    START_BELL_BREATHE_2S("sounds/chime_low_breathe_2s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
-    START_BELL_BREATHE_3S("sounds/chime_low_breathe_3s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
-    START_BELL_BREATHE_4S("sounds/chime_low_breathe_4s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
-    START_BELL_BREATHE_5S("sounds/chime_low_breathe_5s.m4a", "Start", protectMs = 12_420L, buzz = strikes(200)),
-    START_BELL_BREATHE_6S("sounds/chime_low_breathe_6s.m4a", "Start", protectMs = 11_350L, buzz = strikes(200)),
-    INTERVAL_BELL("sounds/chime_high.m4a", "Interval", protectMs = 4_000L, buzz = strikes(150)),
-    // chime_end.m4a strikes at 0s, 1s and 2s, each softer than the last.
-    END_BELL("sounds/chime_end.m4a", "End", protectMs = Long.MAX_VALUE, buzz = strikes(200, 170, 145)),
-    BREATH_IN("sounds/breath_in.m4a", "In", protectMs = 0L),
-    BREATH_OUT("sounds/breath_out.m4a", "Out", protectMs = 0L),
+    START_BELL_BREATHE_2S("sounds/chime_low_breathe_2s.wav", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_3S("sounds/chime_low_breathe_3s.wav", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_4S("sounds/chime_low_breathe_4s.wav", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    START_BELL_BREATHE_5S("sounds/chime_low_breathe_5s.wav", "Start", protectMs = 12_420L, buzz = strikes(200)),
+    START_BELL_BREATHE_6S("sounds/chime_low_breathe_6s.wav", "Start", protectMs = 11_350L, buzz = strikes(200)),
+    INTERVAL_BELL("sounds/chime_high.wav", "Interval", protectMs = 4_000L, buzz = strikes(150)),
+    // chime_end.wav strikes at 0s, 1s and 2s, each softer than the last.
+    END_BELL("sounds/chime_end.wav", "End", protectMs = Long.MAX_VALUE, buzz = strikes(200, 170, 145)),
+    BREATH_IN("sounds/breath_in.wav", "In", protectMs = 0L),
+    BREATH_OUT("sounds/breath_out.wav", "Out", protectMs = 0L),
     ;
 
     val isCue: Boolean get() = this == BREATH_IN || this == BREATH_OUT
@@ -86,6 +86,10 @@ private const val STRIKE_BUZZ_MS = 250L
  * the session. Keeping the audio pipeline busy is what keeps the phone awake enough
  * to ring the next bell on time once the screen sleeps.
  *
+ * The SDK pauses the player when headphones or Bluetooth disconnect. That would stop
+ * the silence too, so it is started again ([resumeSilence]); the sound that was
+ * playing stays cut off rather than carrying on through the speaker.
+ *
  * Bells also vibrate ([Sound.buzz]) as alarm vibrations, so they're felt with the
  * screen off too. Turn that off with [vibrationEnabled].
  *
@@ -104,6 +108,16 @@ class SessionSounds(
     private var lastQueueSize = 0
     private var buzzJob: Job? = null
     private var released = false
+    // When the silent bed queued by the last play() should end.
+    private var silenceUntilMs = 0L
+    private var silenceResumed = false
+
+    init {
+        // Only the SDK or another app turns this off mid-session; we never pause.
+        scope.launch {
+            player.playWhenReady.collect { wanted -> if (!wanted) resumeSilence() }
+        }
+    }
 
     /** Whether bells vibrate. Follows the user's LightOS haptics setting. */
     var vibrationEnabled: Boolean = true
@@ -118,8 +132,9 @@ class SessionSounds(
         if (sound.isCue && now < protectedUntilMs) return false
         protectedUntilMs = if (sound.protectMs == Long.MAX_VALUE) Long.MAX_VALUE else now + sound.protectMs
 
-        val silences = ((silenceAfterMs + SILENCE_MS - 1) / SILENCE_MS).toInt().coerceAtLeast(0)
-        val queue = listOf(sound.item()) + List(silences) { SILENCE }
+        silenceUntilMs = now + silenceAfterMs
+        silenceResumed = false
+        val queue = listOf(sound.item()) + silence(silenceAfterMs)
         lastTitle = sound.title
         lastQueueSize = queue.size
         player.setMediaQueue(queue)
@@ -127,6 +142,25 @@ class SessionSounds(
         if (vibrationEnabled) sound.buzz?.let(::buzz)
         return true
     }
+
+    /**
+     * Restarts the silent bed after something paused the player, so the next bell is
+     * still on time with the screen off. At most once per sound: the pause may also mean
+     * another app started playing, and taking audio focus back from it every time would
+     * make that app unusable until the session ends.
+     */
+    private fun resumeSilence() {
+        val leftMs = silenceUntilMs - SystemClock.elapsedRealtime()
+        if (released || silenceResumed || leftMs <= 0L) return
+        silenceResumed = true
+        protectedUntilMs = 0L // no bell is ringing any more
+        player.setMediaQueue(silence(leftMs))
+        player.play()
+    }
+
+    /** Enough silent items to cover [ms]. */
+    private fun silence(ms: Long): List<LightAudioItem> =
+        List(((ms + SILENCE_MS - 1) / SILENCE_MS).toInt().coerceAtLeast(0)) { SILENCE }
 
     /**
      * Suspends until the sound that is playing now has played to its end — or, if it
@@ -177,14 +211,14 @@ class SessionSounds(
     )
 
     private companion object {
-        const val SILENCE_MS = 60_000L // length of sounds/silence.m4a
+        const val SILENCE_MS = 60_000L // length of sounds/silence.wav
         const val START_GRACE_MS = 3_000L
         // How near its end a stopped sound counts as finished.
         const val END_SLACK_MS = 500L
         // Measured on the emulator: the player reports playing ~65-90 ms after play().
         const val AUDIO_START_LAG_MS = 90L
         val SILENCE = LightAudioItem(
-            source = LightAudioSource.AssetSource("sounds/silence.m4a"),
+            source = LightAudioSource.AssetSource("sounds/silence.wav"),
             metadata = LightMediaMetadata(title = "Silence"),
         )
     }
