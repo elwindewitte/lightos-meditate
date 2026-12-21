@@ -120,15 +120,20 @@ and keep it short. Follow these steps in order.
      `versionCode` alone if it's already higher than `origin/main`'s. If I said "no tags",
      delete the local tags now. Don't rewrite the earlier commit; it may already be pushed.
    - Apply the chosen fixes.
-   - Run `./gradlew :tool:check` if the branch or the fixes touch anything the build reads:
+   - **Commit the fixes first**, with a clear message. Confirm `git status --porcelain
+     --untracked-files=all` is empty, or lists only files I chose to leave out. If one of those
+     is under `tool/` or could affect the build, say so: the check would pass on my Mac and
+     fail elsewhere.
+   - Run `./gradlew :tool:check` on that commit if the branch or the fixes touch anything the build reads:
      Kotlin, `*.gradle.kts`, `gradle.properties`, `tool/lighttool.toml`, or anything under
-     `tool/`, `sdk/` or `plugin/`. Skip it only for docs-only changes. If it can't find
+     `tool/`, `sdk/` or `plugin/`. Skip it only for docs-only changes. **CI doesn't repeat
+     this** for ordinary PRs in a private repo (`tool-check.yml` only runs for SDK and build
+     files there), so never skip it to save time. If it can't find
      Java 17, see the JDK note under "Build & sideload" in CLAUDE.md.
-   - **If check fails:** tell me plainly what broke. Then put the worktree back the way it was
-     before your fixes (`git restore` on the files you changed; your earlier commits stay),
-     so a broken half-fix is never left lying around. Delete the local tags from step 1
+   - **If check fails:** tell me plainly what broke. Then `git revert --no-edit` your fix
+     commits (earlier commits stay), so a broken half-fix is never left lying around. Delete the local tags from step 1
      (`git tag -d`), and stop.
-   - Commit the fixes with a clear message, then `git push -u origin HEAD`.
+   - `git push -u origin HEAD`.
    - If I chose to push the tags, push each by name (`git push origin <tool>-vX.Y.Z`), never
      `--tags`, which would also push the SDK's tags. If I didn't, delete them locally
      (`git tag -d`), so a later run asks again.
@@ -142,8 +147,11 @@ and keep it short. Follow these steps in order.
      title with it: `0.2.0: Departure board`. That prefix makes merging it the release
      (tag and date, no further question), so leave it off a PR that doesn't finish the version.
    - Body: a few bullets on what changed, then "Review": which findings were fixed and
-     which were left, each with a one-line reason.
-   - If a PR for this branch already exists, push and tell me its URL instead.
+     which were left, each with a one-line reason. Then "Check": `:tool:check` passed on
+     `<short commit>`, or skipped because the PR is docs-only.
+   - If a PR for this branch already exists, push (step 5's check included), update the
+     "Check" line in its body, and tell me its URL instead. Commits pushed later in the session
+     without this command need the same: run the check first, then update that line.
    - **Say how to merge it: always "Create a merge commit"**, never "Squash and merge".
      Squashing throws away the SDK/template history that `/sync-sdk` and `/sync-template` rely
      on, and the next sync then conflicts (see "Merge commits only" and "Squash-merged sync PRs"

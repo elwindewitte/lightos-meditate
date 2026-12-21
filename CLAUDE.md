@@ -571,15 +571,15 @@ Use the `lightContext` wrapper instead of a raw Context.
   opening anything. Before the review it checks the version, and moves the branch's changes to the
   next version if the current one already shipped, with `versionName` and `versionCode` raised to
   match. The PR that ships a version starts its title with it (`0.2.0: Departure board`), and
-  merging it is the release (see "Releasing a version"), so earlier PRs of a multi-PR milestone go
+  merging it is the release (see "Our GitHub workflows"), so earlier PRs of a multi-PR milestone go
   without the prefix. If that release was missed, `/create-pr` catches it and offers to run it.
 - Before submitting to the Tool Library, run `/review-tool` (`.claude/commands/review-tool.md`).
   It runs Light's builder file rules, `:tool:check`, the `lighttool.toml` rules and
   `TOOL_GUIDELINES.md`, and prints one `✓ Pass` / `✗ Fail` checklist with next steps. It
   changes nothing until you pick an option.
-- A sync moves *code*, never GitHub Actions secrets (see below) — so improving these
-  skills in the template propagates via `/sync-template`, but each repo's CI still needs
-  its own secrets set once.
+- A sync moves *code*, never GitHub settings — so improving these skills in the template
+  propagates via `/sync-template`, but each repo still needs two settings made once: "Switch
+  off Light's workflows" and "Merge commits only" (both below).
 - `README.md` is intentionally yours, not upstream's; keep your build/setup notes here
   in CLAUDE.md so a sync rarely conflicts. Re-verify every "from SDK source" fact above
   after a sync, since file paths and APIs shift.
@@ -635,9 +635,9 @@ Use the `lightContext` wrapper instead of a raw Context.
     and `release-preview.yml` (plus `.github/scripts/`) are Light's auto-release machinery. They
     have no repo guard, so in a tool repo `release.yml` runs on pushes to `main` that touch
     `tool/**`, `gradle.properties` and similar paths, then fails for lack of
-    `RELEASE_APP_*` secrets. This is a red ❌, not a broken build. Delete those two workflows in
-    a tool repo if the noise bothers you (a later sync may bring them back). `pr-check.yml`
-    also gained a "Release script tests" step.
+    `RELEASE_APP_*` secrets. This is a red ❌, not a broken build. Switch them
+    off in GitHub's settings rather than deleting them, as a sync brings them back (see "Switch
+    off Light's workflows").
   - **Speech lock-screen controls changed** (SDK 0.2.3): a `Speech` player now shows ±15s and
     hides previous/next from external controllers. This is a silent behavior change too.
   - **Parameters inserted mid-list** (SDK 0.2.3): `LightBarButton.Text` gained `enabled` before
@@ -671,40 +671,42 @@ Use the `lightContext` wrapper instead of a raw Context.
   - After any sync, run `./gradlew :tool:check` before trusting it, then confirm on the
     LightOS emulator — a green `check` proves it builds, not that it runs.
 
-## Releasing a version
-Merging a PR whose title starts with `X.Y.Z:` **is** the release. No setup or secrets needed. It
-makes no GitHub release or APK, and submits nothing to Light.
-- **`.github/workflows/tool-release.yml`** tags the merge commit `<tool>-vX.Y.Z` (e.g.
+## Our GitHub workflows
+Merging a PR whose title starts with `X.Y.Z:` **is** the release of that version. It makes no GitHub
+release or APK, and submits nothing to Light. Ours are the `tool-*.yml` files in `.github/workflows/`:
+- **`tool-release.yml`** tags the merge commit `<tool>-vX.Y.Z` (e.g.
   `driving-v0.2.0`; the prefix keeps it apart from the SDK's `vX.Y.Z` tags) and commits the date in
   `CHANGELOG.md` to `main`, in one push. If the title, `versionName` and top changelog heading
   disagree, it fails and changes nothing. Missed one:
   `gh workflow run tool-release.yml --repo <owner>/<repo> -f pr=<number>`; running it twice is harmless.
-- **`.github/workflows/tool-version.yml`** fails a PR that changes the app in a version that already
+- **`tool-version.yml`** fails a PR that changes the app in a version that already
   shipped, lowers the version, doesn't raise `versionCode`, or leaves `serverPackage` on the
   emulator's. It reads the title when it runs, so re-run it after fixing a title. Two parallel PRs
   can still claim one version, as it doesn't rerun when another PR merges; the second merge then
   fails in `tool-release.yml`.
-- Their scripts and tests are in `.github/tool/` (`bash .github/tool/test.sh`).
-- Light's own `release.yml` and `release-preview.yml` release the SDK, not the tool.
+- **`tool-check.yml`** runs the full `./gradlew check`. In a **private** repo, where Actions minutes
+  are limited, only on PRs that touch SDK or build files; other PRs rely on the `:tool:check` that
+  `/create-pr` runs. In a **public** repo, where Actions is free, on every PR. It switches over by
+  itself when the repo goes public (`tool-check-public.yml` does that part). Each PR therefore shows
+  a skipped check, which is normal and costs nothing. By hand:
+  `gh workflow run tool-check.yml --repo <owner>/<repo> --ref <branch>`.
+- The release and version scripts and their tests are in `.github/tool/` (`bash .github/tool/test.sh`).
 
-## CI / GitHub Actions secrets (one-time setup per repo)
-- The repo ships a CI workflow (`.github/workflows/pr-check.yml`) that runs
-  `./gradlew check` on every PR into `main`. It downloads SDK/keyboard libraries from
-  GitHub Packages, which requires auth — supplied via two repo **secrets**:
-  `GH_CI_USER` (a GitHub username) and `GH_CI_TOKEN` (a token with `read:packages`).
-- **Secrets are NOT part of git.** They live in GitHub's per-repo settings and never
-  travel through fork / "Use this template" / clone / sync. So every new repo made from
-  this template starts *without* them, and its "Gradle check" fails with
-  **401 Unauthorized** until they're set. This is a setup gap, not a code bug.
-- Set them once (values don't print back after saving):
-  `gh secret set GH_CI_USER --repo <owner>/<repo> --body <username>` and
-  `gh auth token | gh secret set GH_CI_TOKEN --repo <owner>/<repo>` (or paste a
-  dedicated classic PAT scoped to only `read:packages` — the durable, minimal option).
-- Fixing many tool repos at once: if they live under one GitHub **org**, set a single
-  **organization secret** instead of per-repo secrets and every repo inherits it.
-- Security note: the workflow triggers on `pull_request_target`, which exposes secrets
-  to PR builds. Fine for solo/personal use; prefer a narrowly-scoped `read:packages`
-  token, and tighten this if you ever accept outside contributions.
+### Switch off Light's workflows (one-time setup per repo)
+Light's `pr-check.yml`, `release.yml` and `release-preview.yml` come with every SDK sync, so don't edit
+or delete them. They check SDK PRs a second time and try to release the SDK. Switch them off in GitHub:
+```
+for f in pr-check.yml release.yml release-preview.yml; do gh workflow disable "$f" --repo <owner>/<repo>; done
+```
+- Run it once `tool-check.yml` is on `main`, or the repo has no Gradle check in the meantime. An
+  error for a file the repo doesn't have yet is harmless; run it again after the sync that brings it.
+- Check with `gh workflow list --all --repo <owner>/<repo>`: those three say `disabled_manually`.
+- It's a GitHub setting, not part of git: a sync doesn't undo it, but a new repo starts without it.
+
+## CI / GitHub Actions secrets
+- None needed: the workflows a tool uses run on GitHub's built-in token, and dependencies come from
+  Google, Maven Central and JitPack. `GH_CI_USER` / `GH_CI_TOKEN` were for an older `pr-check.yml`;
+  a repo that still has them can delete them once it has synced past that version.
 
 ## Merge commits only (one-time setup per repo)
 - Every tool repo syncs from Light's SDK (`/sync-sdk`) and from this template (`/sync-template`).
@@ -716,7 +718,7 @@ makes no GitHub release or APK, and submits nothing to Light.
   accident: `gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false`
   (or Settings > General > Pull Requests on GitHub). Check with
   `gh api repos/<owner>/<repo> --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'`.
-- **Like the CI secrets, this is a GitHub setting, not part of git**: it never travels through
+- **Like switching off Light's workflows, this is a GitHub setting, not part of git**: it never travels through
   "Use this template", a clone or a sync. Every new repo starts allowing all three and needs it set
   once (step 1 of "Starting a new tool" below).
 - **Conductor's Merge button squashes** (its tooltip says "Squash and merge"), and it has no
@@ -745,8 +747,9 @@ Then:
    --template elwindewitte/lightos-tool`). Don't clone it into `~/conductor/repos/`; that folder
    is Conductor's. Add the repo to Conductor and work in its workspace. Set it to merge commits
    only straight away (`gh api -X PATCH repos/<me>/lightos-<tool> -F allow_merge_commit=true -F
-   allow_squash_merge=false -F allow_rebase_merge=false`, see "Merge commits only"), and set its CI
-   secrets (see "CI / GitHub Actions secrets").
+   allow_squash_merge=false -F allow_rebase_merge=false`, see "Merge commits only"), and switch
+   off Light's workflows (`for f in pr-check.yml release.yml release-preview.yml; do gh workflow
+   disable "$f" --repo <me>/lightos-<tool>; done`, see "Switch off Light's workflows").
 2. Set `id` to `io.github.<username>.<toolname>` (the convention, see "Where the tool code goes"), `label`, and `versionName = "0.0.1"` in
    `tool/lighttool.toml`. Add permissions and capabilities in milestone 1, when the code needs them.
 3. In milestone 1, rename `tool/src/main/kotlin/com/thelightphone/sample/` to your own package
